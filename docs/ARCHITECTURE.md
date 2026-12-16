@@ -1,6 +1,6 @@
 # WorthWait architecture
 
-M0 is a static design prototype. Opening `docs/preview/index.html` loads only local assets and synthetic records. The browser discards its in-memory choices on reload. There is no server, database, login, alert delivery, bank connection or provider in this milestone. The following diagrams describe the target system, introduced in stages in [TODO](../TODO.md).
+WorthWait currently runs as a static design prototype. Opening `docs/preview/index.html` loads only local assets and synthetic records. The browser discards its in-memory choices on reload. There is no server, database, login, alert delivery, bank connection or provider in this prototype. The diagrams below describe the proposed service architecture.
 
 ## Application boundaries
 
@@ -10,21 +10,21 @@ flowchart TD
   F -->|validate input, session, ownership and CSRF| S[Catalogue, analytics and SaveCart services]
   S --> Q[SQLAlchemy queries and transactions]
   Q --> DB[(SQLite locally · PostgreSQL hosted)]
-  W[Scheduled worker · M6] -->|permitted observations| S
+  W[Scheduled worker] -->|permitted observations| S
   W -->|read outbox and record deliveries| Q
   W -->|consented alerts| N[Notification channel]
   W --> A[Approved listing sources only]
-  DB -->|permitted time series| E[Offline evaluation · M7]
-  S -. isolated transfer commands M11+ .-> P[Provider adapter]
+  DB -->|permitted time series| E[Offline evaluation]
+  S -. isolated transfer commands .-> P[Provider adapter]
   P --> T[Test environment]
-  P -. written approvals M13+ .-> R[Regulated partner]
+  P -. written approvals .-> R[Regulated partner]
   R -. verified events and statements .-> V[Event processing and reconciliation]
   V --> Q
 ```
 
 One web service serves HTML and JSON. Use a shared service layer for server-rendered pages and API clients so validation and business rules do not drift. Route handlers parse transport details, check authentication and return safe errors. Explicit validators check types and bounds. Services scope reads to the current user and own transactions. SQLAlchemy represents relationships, queries and constraints. Add independent workers only when work needs scheduling or retries. See [contracts](API.md) and [decisions](DECISIONS.md).
 
-## Relational model by milestone
+## Proposed relational model
 
 ```mermaid
 erDiagram
@@ -51,18 +51,18 @@ erDiagram
   TRANSFER_INTENT ||--o{ AUDIT_ENTRY : traces
 ```
 
-| Stage | Keys and invariants |
+| Component | Keys and invariants |
 | --- | --- |
-| M2 catalogue | Product retains name, category, optional brand, description, permitted image, active and timestamps. Variant has a stable identifier and attributes. Seller has name, optional validated URL and active flag. Listing binds a variant to a seller with a stable seller SKU. Preserve product and seller IDs in API projections through the listing. Deactivate without erasing history. |
-| M2 observations | Primary IDs and foreign keys throughout. Unique listing, source record and observation time as applicable. Reject repeated identical samples, flag conflicting samples for review. Store observed and ingested UTC instants, positive integer paise, currency, optional nonnegative MRP and shipping, availability, source method and evidence reference. Index listing and observed time. Keep demo series isolated. Corrections supersede bad points with a reason. |
-| M4 accounts | Unique login identifier, password hash and session controls. Private manual products carry owner scope through all reads including search. Watch is unique per user and listing. Goal carries owner, exact variant, optional matching listing, target paise, currency and reconsideration date. |
-| M5 ledger | Unique budget per owner and currency. Immutable events group signed integer postings to available, goal, reported spending or declared-budget offset. Sum per event and currency is zero. Enforce same-owner references. Unique budget and request key, with payload digest, outcome, actor, UTC timestamp and optional correction reference. |
-| M6 alerts | Preference includes opt-in, threshold, timezone, quiet hours and channel. Unique delivery per preference, observation and trigger. Track status, attempts and next retry. |
-| M11+ partner | Separate stores per environment. Intent has owner, goal, amount, operation, request key, status and opaque partner reference. Provider event IDs are unique per provider and environment. Reconciliation cases record expected vs observed outcomes. Audit actions have actor, reason and time. No raw banking credentials or card details. Final schema depends on provider review. |
+| Catalogue | Product retains name, category, optional brand, description, permitted image, active and timestamps. Variant has a stable identifier and attributes. Seller has name, optional validated URL and active flag. Listing binds a variant to a seller with a stable seller SKU. Preserve product and seller IDs in API projections through the listing. Deactivate without erasing history. |
+| Observations | Primary IDs and foreign keys throughout. Unique listing, source record and observation time as applicable. Reject repeated identical samples, flag conflicting samples for review. Store observed and ingested UTC instants, positive integer paise, currency, optional nonnegative MRP and shipping, availability, source method and evidence reference. Index listing and observed time. Keep demo series isolated. Corrections supersede bad points with a reason. |
+| Accounts | Unique login identifier, password hash and session controls. Private manual products carry owner scope through all reads including search. Watch is unique per user and listing. Goal carries owner, exact variant, optional matching listing, target paise, currency and reconsideration date. |
+| Ledger | Unique budget per owner and currency. Immutable events group signed integer postings to available, goal, reported spending or declared-budget offset. Sum per event and currency is zero. Enforce same-owner references. Unique budget and request key, with payload digest, outcome, actor, UTC timestamp and optional correction reference. |
+| Alerts | Preference includes opt-in, threshold, timezone, quiet hours and channel. Unique delivery per preference, observation and trigger. Track status, attempts and next retry. |
+| Partner | Separate stores per environment. Intent has owner, goal, amount, operation, request key, status and opaque partner reference. Provider event IDs are unique per provider and environment. Reconciliation cases record expected vs observed outcomes. Audit actions have actor, reason and time. No raw banking credentials or card details. Final schema depends on provider review. |
 
 ## Read and write flows
 
-1. **Price history.** Resolve the requested product, variant and listing. Filter by permission, provenance, currency, price basis and date range. Read ascending observations. Compute latest, low/high, mean, previous change and percentage. Keep exact amounts until display rounding. Distinguish a missing previous value or zero denominator from 0%. Disclose coverage, seller, shipping and freshness. Use the PoC heuristics with an insufficient-history result under five observations. Document and test proximity thresholds in M2. Never fabricate intervening prices.
+1. **Price history.** Resolve the requested product, variant and listing. Filter by permission, provenance, currency, price basis and date range. Read ascending observations. Compute latest, low/high, mean, previous change and percentage. Keep exact amounts until display rounding. Distinguish a missing previous value or zero denominator from 0%. Disclose coverage, seller, shipping and freshness. Use the PoC heuristics with an insufficient-history result under five observations. Document and test proximity thresholds before exposing them. Never fabricate intervening prices.
 2. **CSV.** Require an authorized admin. Bound upload bytes and rows, validate headers, dates, prices and existing identities, and flag ambiguous mappings. Preview accepted, duplicate and rejected rows with reasons. Write accepted rows atomically and return an explicit import report. No arbitrary URL retrieval.
 3. **Virtual allocation.** Authenticate and verify CSRF. In one transaction lock the owner's budget row in PostgreSQL, resolve idempotency, then check available funds, currency and goal ownership. Use serialized writes in local SQLite and run competing-write tests on PostgreSQL. Append balanced postings and store the response before commit. Only then display confirmation. Same key and payload replays the result. A changed payload conflicts. Correct errors with compensating events.
 4. **Alerts.** Store an outbox record alongside a confirmed observation. A worker checks the previous comparable price, user consent and quiet hours, then records a deduplicated result or a bounded retry. Suppress stale, repeated and backfilled drops. Recompute potential remainder at display time. Never post ledger entries from a price event.
@@ -79,10 +79,10 @@ erDiagram
 
 The price row illustrates the absence of a write. A partial ₹150 allocation at ₹199 leaves ₹49 still needed. No bank balances are inferred. A move between goals debits one goal and credits the other in the same event. Never count a reported purchase as a second partner withdrawal.
 
-## Delivery, security and operations
+## Proposed delivery, security and operations
 
-- **M1–3.** Branch CI runs tests, dependency and secret checks, migration checks and browser smoke tests. Deploy an accepted revision through a protected environment to one HTTPS web service running Gunicorn with managed PostgreSQL. Version deployment configuration, keep credentials in host secrets, limit database privileges, disable debug, run migrations once and verify health, charts and restart persistence. Record cost before provisioning. No cloud vendor selected.
-- **M4–6.** Require password hashing, rate limits, secure session cookies, CSRF, ownership checks and negative tests. No automatic fetch of user URLs. Restrict future outbound calls by approved host, address, redirect, response size and timeout. Minimize personal data. Document retention and export/deletion handling before accepting real accounts.
-- **M3–8.** Use request IDs, redacted structured logs, latency/error counts, job age and delivery failures. Set alert thresholds from observed traffic. Verify backup restoration in isolation and roll back to a compatible app revision after failed smoke tests. Back up before risky migrations. Rehearse failure handling and record actual results before launch.
-- **M7.** Split permitted series chronologically. Compare the last observed price with a simple regression on held-out dates. Publish MAE, RMSE and coverage, or withhold forecasts. Test exact variant matches before estimating textual similarity.
-- **M11–14.** Monitor pending age, duplicate events, reconciliation differences and withdrawal failures. Disable new transfer initiation during an incident while preserving status, support and recovery paths. Independent reviews and written authorizations remain mandatory. See [financial gates](../PRODUCTION.md).
+- **Deployment.** Run branch tests, dependency and secret checks, migration checks and browser smoke tests. Deploy an accepted revision through a protected environment to one HTTPS web service running Gunicorn with managed PostgreSQL. Version deployment configuration, keep credentials in host secrets, limit database privileges, disable debug, run migrations once and verify health, charts and restart persistence. Record cost before provisioning. No cloud vendor selected.
+- **Access control.** Require password hashing, rate limits, secure session cookies, CSRF, ownership checks and negative tests. No automatic fetch of user URLs. Restrict future outbound calls by approved host, address, redirect, response size and timeout. Minimize personal data. Document retention and export/deletion handling before accepting real accounts.
+- **Operations.** Use request IDs, redacted structured logs, latency/error counts, job age and delivery failures. Set alert thresholds from observed traffic. Verify backup restoration in isolation and roll back to a compatible app revision after failed smoke tests. Back up before risky migrations. Rehearse failure handling and record actual results before launch.
+- **Evaluation.** Split permitted series chronologically. Compare the last observed price with a simple regression on held-out dates. Publish MAE, RMSE and coverage, or withhold forecasts. Test exact variant matches before estimating textual similarity.
+- **Partner transfers.** Monitor pending age, duplicate events, reconciliation differences and withdrawal failures. Disable new transfer initiation during an incident while preserving status, support and recovery paths. Independent reviews and written authorizations remain mandatory. See [scope and financial boundaries](PRODUCT.md).
