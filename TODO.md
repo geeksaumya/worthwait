@@ -2,12 +2,12 @@
 
 Source of truth for scope, evidence, blockers and acceptance. Work in order, one gate at a time. An unchecked gate always requires manual acceptance. P0 blocks its release, P1 is planned capability and P2 is optional. Dependencies include the preceding gate unless noted. A prototype does not satisfy a later implementation milestone.
 
-## 0 — Definition and design · P0 · in progress
+## 0 — Definition and design · P0 · awaiting manual acceptance
 - [x] Read all project briefs, inspect the folder, isolate Git and identify scope and risks. WorthWait is provisional. Name, trademark, domain and store availability remain unverified.
 - [x] Revise operating instructions, product spec and backlog before implementation. Keep ORIGINAL_POC.md unchanged.
-- [ ] Publish architecture, ERD, API plan, ADRs and source register. Distinguish present and future functionality. Unknown reuse rights block integrations.
-- [ ] Design tokens, logo concept and runnable desktop/mobile wireframes for home, search, details, admin and the SaveCart journey. Verify responsive navigation, clear disclosures, synthetic data and the price-drop example in a browser. Capture screenshots and document tests and known gaps.
-- [ ] Review secrets, privacy, licenses and Git history before creating public geeksaumya/worthwait and pushing verified work. Owner authorized creation. Requires authenticated access.
+- [x] Publish [architecture and ERD](docs/ARCHITECTURE.md), [API plan](docs/API.md), [ADRs](docs/DECISIONS.md) and [source register](docs/SOURCE_REGISTER.md). Unknown reuse rights block integrations.
+- [x] [Design tokens, logo concept and 20 captures](docs/DESIGN.md). [Runnable prototype](docs/preview/index.html) covers home, search, details, watchlist, read-only admin and virtual SaveCart. Five unit checks and six browser widths passed. [Test evidence and limitations](docs/M0_TEST_REPORT.md).
+- [x] Review secrets, privacy, license status and Git history. Create public [geeksaumya/worthwait](https://github.com/geeksaumya/worthwait) with owner confirmation. Verify published baseline and feature branch. No public app deployment yet.
 - [ ] Gate — approve scope, architecture, visual direction, disclosures and responsive previews. Stop here for acceptance.
 
 ## 1 — Foundation · P0 · pending M0
@@ -85,3 +85,5 @@ Source of truth for scope, evidence, blockers and acceptance. Work in order, one
 
 ## Evidence and resumption
 - Check the latest gate before working. Record commands, failures, retests, commit references and remote status here or link a versioned report. Record manual acceptance only when received.
+- 2026-12-16 · M0 — verified with `git ls-remote origin refs/heads/main refs/heads/codex/milestone-0`. Initial baseline `a3862b4` on main. Feature branch `codex/milestone-0` includes `aa9580f` (architecture), `7e54112` (preview and tests), `04b08a7` (design and screenshots), followed by acceptance documentation. Use `git log -1 --oneline` and `git status --short --branch` for the latest revision. No merge, CI or M1 implementation yet.
+- Private learning guide updated for M0. Its Git ignore rule was verified. Review the [four manual steps](README.md#try-it-locally) and [screens](docs/DESIGN.md). After explicit acceptance, record the decision here, then start M1 on the reviewed work. Keep main stable until approval and passing CI.
