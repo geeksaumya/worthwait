@@ -1,6 +1,8 @@
 "use strict";
 
 const main = document.querySelector("main");
+const listings = makeListings();
+const targets = new Map();
 const watched = new Set();
 const entries = [];
 let draft;
@@ -12,7 +14,7 @@ const money = paise => "₹" + (paise / 100).toLocaleString("en-IN", {
   minimumFractionDigits: paise % 100 ? 2 : 0,
   maximumFractionDigits: 2,
 });
-const price = product => product.prices.at(-1);
+const price = product => product.points.at(-1)?.price;
 const allocated = product => entries.reduce((sum, item) =>
   item.product === product ? sum + item.amount : sum, 0);
 const available = () => demoBudget - entries.reduce((sum, item) => sum + item.amount, 0);
@@ -35,34 +37,50 @@ function icon(name) {
 }
 
 function artwork(product) {
-  return `<div class="art ${product.id}"><img alt="" src="images/${product.id}.webp"></div>`;
+  return `<div class="art ${product.productId}"><img alt="" src="images/${product.productId}.webp"></div>`;
 }
 
-function bookmark(product) {
-  return `<button class="bookmark" aria-label="Watch ${product.name}" data-watch="${product.id}"
-    aria-pressed="${watched.has(product.id)}">${icon("bookmark")}</button>`;
+function bookmark(item, expanded = false) {
+  const tracked = watched.has(item.id);
+  const label = expanded ? (tracked ? "Tracking" : "Track price") : "";
+  return `<button class="${expanded ? "track" : "bookmark"}" data-watch="${item.id}"
+    aria-label="${label || `Watch ${item.name}`}" aria-pressed="${tracked}">${icon("bookmark")}${label}</button>`;
 }
 
 function cards(list) {
-  return `<div class="cards">${list.map(product => `
-    <article class="card">
-      <a href="#product/${product.id}">${artwork(product)}
-        <h3>${product.name}</h3>
-        <span class="muted">${product.seller} · ${product.category}</span>
-        <strong>${money(price(product))}</strong>
-      </a>
-      ${bookmark(product)}
-    </article>`).join("")}</div>`;
+  return `<div class="cards">${list.map(item => {
+    const stats = analyse(item.points);
+    const last = item.points.at(-1);
+    const target = targets.get(item.id);
+    return `<article class="card">
+      <a href="#product/${item.id}">${artwork(item)}
+        <div><h3>${item.name}</h3><span class="muted">${item.seller} · ${item.category}</span>
+          ${target ? `<div class="target">Target ${money(target)}${last && last.price <= target && last.stock === "in_stock" ? " · Reached" : ""}</div>` : ""}</div>
+        ${last ? `<div class="observed">${dayLabel.format(last.time)}<span class="muted">${item.points.length} readings</span></div>
+          <div class="spark">${sparkline(item.points, stats)}</div>
+          <div class="price-cell"><strong>${money(last.price)}</strong>
+          <span class="muted">${stats.percent === null ? "First price" : `${sign(stats.percent)}${percent(stats.percent)}`}</span></div>` :
+          '<span class="price-cell muted">No prices yet</span>'}
+      </a>${bookmark(item)}
+    </article>`;
+  }).join("")}</div>`;
 }
 
 function results() {
   const needle = query.trim().toLowerCase();
-  const matches = products.filter(product =>
-    (category === "All" || category === product.category) &&
-    [product.name, product.seller, product.category, product.variant]
-      .some(value => value.toLowerCase().includes(needle)));
-  return matches.length ? cards(matches) :
-    `<div class="empty"><h3>No matching products</h3><p>Try a different name or category.</p>
+  const isUrl = /^(?:[a-z]+:|www\.|\/\/)/.test(needle);
+  // Keep each product once, using its most recently observed matching listing.
+  const recent = [...listings].sort((a,b) => (b.points.at(-1)?.time ?? 0) - (a.points.at(-1)?.time ?? 0));
+  const matches = [];
+  for (const item of recent) {
+    if (category !== "All" && category !== item.category) continue;
+    if (matches.some(other => other.productId === item.productId)) continue;
+    const fields = [item.name, item.brand, item.seller, item.category, item.variant];
+    if (fields.some(value => value.toLowerCase().includes(needle))) matches.push(item);
+  }
+  return !isUrl && matches.length ? cards(matches) :
+    `<div class="empty"><h3>${isUrl ? "Link not in this catalogue" : "No matching products"}</h3>
+      <p>${isUrl ? "Only known sample links work here. No retailer was contacted." : "Try a different name or category."}</p>
       <button class="secondary" data-action="clear">Clear filters</button></div>`;
 }
 
@@ -72,13 +90,14 @@ function explore() {
     <section class="hero">
       <div class="hero-inner">
         <div class="intro">
-          <h1>Good things are<br><em>worth the wait.</em></h1>
-          <p>Follow prices and set a virtual savings goal for something you love.</p>
+          <h1>Check a product’s<br><em>price history.</em></h1>
+          <p>Compare sellers and see how the latest price measures up.</p>
           <form role="search" id="search">
             ${icon("search")}
-            <input aria-label="Search products" type="search" placeholder="Search products" maxlength="100">
+            <input aria-label="Product name or retailer URL" type="search" placeholder="Product name or retailer URL" maxlength="500">
             <button class="primary">Search ${icon("arrow")}</button>
           </form>
+          <div class="try">Try <button data-action="example">a sample retailer link</button> or search “mug”.</div>
         </div>
         <div class="scene" aria-hidden="true">
           <img src="images/hero.webp" alt="" fetchpriority="high" width="1536" height="1024">
@@ -87,55 +106,30 @@ function explore() {
     </section>
     <section class="wrap collection" aria-labelledby="catalogue">
       <div class="toolbar">
-        <h2 id="catalogue" tabindex="-1">${query.trim() ? "Search results" : "Explore products"}</h2>
+        <h2 id="catalogue" tabindex="-1">${query.trim() ? "Search results" : "Recent prices"}</h2>
         <div class="filters" role="group" aria-label="Category">${categories.map(value =>
           `<button data-filter="${value}" aria-pressed="${value === category}">${value}</button>`).join("")}</div>
       </div>
+      <p class="muted">Sample prices · Change since the previous reading</p>
       <div id="results" aria-live="polite">${results()}</div>
     </section>`;
 }
 
-function chart(product) {
-  const values = product.prices;
-  const low = Math.min(...values);
-  const high = Math.max(...values);
-  const points = values.map((value, index) => [
-    14 + 352 * index / (values.length - 1), 88 - 70 * (value - low) / (high - low || 1),
-  ]);
-  return `<section class="chart">
-    <h2>Price history</h2>
-    <p class="muted">${values.length} weekly samples · ${product.seller} · 2026</p>
-    <svg viewBox="0 0 380 110" aria-hidden="true" fill="none" stroke="var(--forest)">
-      <path d="M14 18h352M14 53h352M14 88h352" stroke="var(--line)" stroke-dasharray="5 4"/>
-      <polyline points="${points.join(" ")}" stroke-width="2.6"/>
-      ${points.map(([x,y]) => `<circle cx="${x}" cy="${y}" r="4" fill="var(--paper)" stroke-width="2"/>`).join("")}
-    </svg>
-    <div class="between muted"><span>${dates[0]}</span><span>${dates[values.length - 1]}</span></div>
-    <dl class="stats"><div><dt>Low</dt><dd>${money(low)}</dd></div>
-      <div><dt>Average</dt><dd>${money(Math.round(values.reduce((a,b) => a+b) / values.length))}</dd></div>
-      <div><dt>High</dt><dd>${money(high)}</dd></div></dl>
-    <details><summary>View dated prices</summary>
-      <table><thead><tr><th>Date</th><th>Recorded price</th></tr></thead>
-      <tbody>${values.map((value,i) => `<tr><td>${dates[i]} 2026</td><td>${money(value)}</td></tr>`).join("")}</tbody></table>
-    </details></section>`;
-}
-
-function detail(product) {
-  return `<div class="wrap page"><a class="back" href="#explore">${icon("back")} Explore</a>
-    <div class="split">
-      <div class="image-panel">${artwork(product)}${bookmark(product)}</div>
-      <div>
-        <span class="eyebrow">${product.category}</span>
-        <h1>${product.name}</h1>
-        <p>${product.variant} · ${product.seller}</p>
-        <strong class="price">${money(price(product))}</strong>
-        <p class="muted">Sample from ${dates[product.prices.length - 1]} 2026 · Excludes shipping</p>
-        ${limit(product) > 0 ? `<a class="primary" href="#save/${product.id}">Plan in SaveCart ${icon("arrow")}</a>` :
-          `<a class="primary" href="#savecart">See your goal</a>`}
-        <p class="muted">Set a virtual goal. No purchase or money transfer.</p>
-        ${chart(product)}
-      </div>
-    </div></div>`;
+function alertForm(item) {
+  const target = targets.get(item.id);
+  return `<div class="wrap narrow page">
+    <a class="back" href="#product/${item.id}">${icon("back")} Price history</a>
+    <span class="eyebrow">Price tracking</span><h1>${target ? "Edit alert" : "Set price alert"}</h1>
+    ${productLine(item, `${item.seller} · ${price(item) ? money(price(item)) : "No price yet"}`)}
+    <form id="target-form">
+      <label for="target">Target price (₹)</label>
+      <input id="target" inputmode="decimal" maxlength="10" aria-describedby="hint error" value="${target ? target / 100 : ""}">
+      <p class="muted" id="hint">Track this seller and flag an in-stock sample at or below your target in Alerts. No notifications are sent. Reloading clears the alert.</p>
+      <p id="error" role="alert"></p>
+      <button class="primary">Save alert</button>
+      ${target ? `<button type="button" class="secondary" data-action="remove-alert">Remove alert</button>` : ""}
+      <a class="secondary" href="#product/${item.id}">Cancel</a>
+    </form></div>`;
 }
 
 function productLine(product, label) {
@@ -149,7 +143,7 @@ function save(product) {
   return `<div class="wrap narrow page">
     <a class="back" href="#product/${product.id}">${icon("back")} Product details</a>
     <span class="eyebrow">SaveCart · Virtual goal</span><h1>Plan your savings</h1>
-    ${productLine(product, `${product.variant} · ${money(price(product))}`)}
+    ${productLine(product, `${product.variant} · ${product.seller} · ${money(price(product))}`)}
     <form id="amount-form">
       <label for="amount">Amount to set aside (₹)</label>
       <input id="amount" inputmode="decimal" autocomplete="off" maxlength="10"
@@ -166,7 +160,7 @@ function review() {
   const {product, amount} = draft;
   return `<div class="wrap narrow page">
     <span class="eyebrow">SaveCart · Virtual goal</span><h1>Review savings</h1>
-    ${productLine(product, product.variant)}
+    ${productLine(product, `${product.variant} · ${product.seller}`)}
     <dl class="summary">
       <div><dt>Amount to set aside</dt><dd>${money(amount)}</dd></div>
       <div><dt>Goal after confirmation</dt><dd>${money(allocated(product) + amount)} of ${money(price(product))}</dd></div>
@@ -178,11 +172,16 @@ function review() {
   </div>`;
 }
 
+function canDrop(product) {
+  return price(product) === 30000 && product.points.at(-1).time === startTime + week * 5;
+}
+
 function dropExample(product) {
   if (product.id !== "mug") return "";
-  if (price(product) === 30000) {
+  if (canDrop(product)) {
     return `<button class="secondary" data-action="drop">Preview price drop to ₹199</button>`;
   }
+  if (product.points.at(-1).source !== "Scenario") return "";
   const {shortfall, remainder} = position(allocated(product), price(product));
   return `<div class="notice drop" role="status"><strong>Demo price drop · ₹300 → ₹199</strong>
     <p>Clay House · 13 Dec 2026 · Excludes shipping</p>
@@ -204,67 +203,61 @@ function confirmed() {
 }
 
 function collection(view) {
-  const titles = {watchlist: "Watchlist", savecart: "SaveCart", history: "Savings history"};
-  const goals = products.filter(product => allocated(product) > 0);
+  const titles = {watchlist: "Watchlist", alerts: "Price alerts", savecart: "SaveCart", history: "Savings history"};
+  const goals = listings.filter(product => allocated(product) > 0);
   let body;
   if (view === "watchlist") {
-    body = watched.size ? cards(products.filter(product => watched.has(product.id))) :
+    body = watched.size ? cards(listings.filter(product => watched.has(product.id))) :
       `<p>Use the bookmark on a product to watch it here.</p>`;
+  } else if (view === "alerts") {
+    body = targets.size ? "<p>In-stock target checks for this tab only. No notifications are sent.</p>" +
+      cards(listings.filter(p => targets.has(p.id))) : "<p>Choose Set price alert on a product to add a target.</p>";
   } else if (!entries.length) {
     body = `<p>Choose a product and plan your first virtual goal.</p>`;
   } else if (view === "history") {
     body = entries.slice().reverse().map((entry,i) => productLine(entry.product,
-      `Entry ${entries.length-i} · ${money(entry.amount)} added to virtual goal`)).join("");
+      `Entry ${entries.length-i} · ${money(entry.amount)} added to virtual goal · ${entry.product.seller}`)).join("");
   } else {
     body = `<p>${money(available())} of ${money(demoBudget)} available in your virtual budget</p>` +
       goals.map(product => `<section class="goal">
-        ${productLine(product, `${money(allocated(product))} set aside · ${money(price(product))} latest sample`)}
+        ${productLine(product, `${money(allocated(product))} set aside · ${money(price(product))} latest sample · ${product.seller}`)}
         <progress aria-label="${product.name} goal" max="${price(product)}" value="${Math.min(allocated(product), price(product))}"></progress>
         ${limit(product) ? `<a href="#save/${product.id}" class="secondary">Add to goal</a>` : "<p>Goal covered</p>"}
         ${dropExample(product)}</section>`).join("");
   }
-  return `<div class="wrap page ${view === "watchlist" ? "" : "narrow"}">
+  const personal = view === "watchlist" || view === "alerts";
+  return `<div class="wrap page ${personal ? "" : "narrow"}">
     <h1>${titles[view]}</h1>${body}
-    ${view === "watchlist" ? "" : disclosure}
+    ${view === "savecart" ? '<a class="secondary" href="#history">History</a>' : ""}
+    ${personal ? "" : disclosure}
     <a class="back" href="#explore">${icon("back")} Explore products</a></div>`;
 }
 
-function admin() {
-  return `<div class="wrap page">
-    <span class="eyebrow">Read-only design preview</span><h1>Catalogue admin</h1>
-    <p>4 synthetic products · 4 fictional sellers · ${products.reduce((n,p) => n+p.prices.length,0)} observations</p>
-    <p class="notice">Admin sign-in and writes are disabled. This sample shows the layout after sign-in.</p>
-    <div class="split">
-      <section><h2>Latest samples</h2>${products.map(p => productLine(p, `${p.seller} · ${money(price(p))}`)).join("")}</section>
-      <section><h2>Record a price</h2>
-        <fieldset disabled><label>Product<select><option>Speckled mug</option></select></label>
-        <label>Seller<select><option>Clay House</option></select></label>
-        <label>Observed price (₹)<input placeholder="Enter price"></label>
-        <button class="primary">Add price</button><button class="secondary">Import CSV</button>
-        <button class="secondary">Add product</button><button class="secondary">Add seller</button></fieldset>
-      </section>
-    </div></div>`;
+function currentItem() {
+  return listings.find(p => p.id === location.hash.split("/")[1]);
 }
 
 function render() {
-  const [view, id] = location.hash.slice(1).split("/");
-  const product = products.find(p => p.id === id);
+  const view = location.hash.slice(1).split("/")[0];
+  const product = currentItem();
   if (view !== "review" && view !== "save") draft = undefined;
   let current = view;
   if (view === "product" && product) main.innerHTML = detail(product);
+  else if (view === "alert" && product) main.innerHTML = alertForm(product);
   else if (view === "save" && product && limit(product)) main.innerHTML = save(product);
   else if (view === "review" && draft) main.innerHTML = review();
   else if (view === "confirmed" && receipt) main.innerHTML = confirmed();
-  else if (["history", "watchlist", "savecart"].includes(view)) main.innerHTML = collection(view);
+  else if (["history", "watchlist", "alerts", "savecart"].includes(view)) main.innerHTML = collection(view);
   else if (view === "admin") main.innerHTML = admin();
   else {
     main.innerHTML = explore();
     document.querySelector("#search input").value = query;
     current = "explore";
   }
-  const tab = ["save","review","confirmed"].includes(current) ? "savecart" : current === "product" ? "explore" : current;
+  const tabs = {save: "savecart", review: "savecart", confirmed: "savecart", history: "savecart",
+    product: "explore", alert: "alerts"};
   for (const link of document.querySelectorAll("nav a")) {
-    if (link.hash === "#" + tab) link.setAttribute("aria-current", "page");
+    if (link.hash === "#" + (tabs[current] || current)) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
   document.title = main.querySelector("h1").innerText.replace(/\n/g, " ") + " · WorthWait demo";
@@ -274,51 +267,102 @@ function render() {
 
 function updateResults() {
   const heading = document.querySelector("#catalogue");
-  heading.textContent = query.trim() ? "Search results" : "Explore products";
+  heading.textContent = query.trim() ? "Search results" : "Recent prices";
   document.querySelector("#results").innerHTML = results();
   for (const filter of document.querySelectorAll("[data-filter]")) {
     filter.setAttribute("aria-pressed", filter.dataset.filter === category);
   }
 }
 
-main.addEventListener("submit", event => {
-  event.preventDefault();
-  if (event.target.id === "search") {
-    query = event.target.querySelector("input").value;
-    category = "All";
-    updateResults();
-    document.querySelector("#catalogue").focus();
+function searchFor(value) {
+  category = "All";
+  const item = lookup(listings, value);
+  if (item) {
+    query = "";
+    location.hash = `product/${item.id}`;
     return;
   }
-  const product = products.find(p => p.id === location.hash.split("/")[1]);
-  const input = document.querySelector("#amount");
+  query = value.trim();
+  document.querySelector("#search input").value = query;
+  updateResults();
+  document.querySelector("#catalogue").focus();
+}
+
+main.addEventListener("submit", event => {
+  event.preventDefault();
+  const form = event.target;
+  if (form.id === "search") return searchFor(form.querySelector("input").value);
+  if (form.id === "manual") return recordPrice(form);
+  if (form.id === "import") return finishIntake(reviewCsv(form.querySelector("#csv").value, listings, parsePaise), true);
+  const product = currentItem();
+  const input = form.querySelector("input");
   const amount = parsePaise(input.value);
-  if (!amount || amount > limit(product)) {
-    document.querySelector("#error").textContent = `Enter ₹0.01 to ${money(limit(product))} with up to two decimal places.`;
+  const isTarget = form.id === "target-form";
+  if (!amount || (!isTarget && amount > limit(product))) {
+    document.querySelector("#error").textContent = isTarget ? "Enter a positive price with up to two decimal places." :
+      `Enter ₹0.01 to ${money(limit(product))} with up to two decimal places.`;
     input.setAttribute("aria-invalid", "true");
     input.focus();
     return;
   }
-  draft = {product, amount};
-  location.hash = "review";
+  if (isTarget) {
+    watched.add(product.id);
+    targets.set(product.id, amount);
+    location.hash = "alerts";
+  } else {
+    draft = {product, amount};
+    location.hash = "review";
+  }
+});
+
+main.addEventListener("change", event => {
+  if (event.target.id === "seller") location.hash = `product/${event.target.value}`;
+  if (event.target.id === "file") loadCsv(event.target);
+});
+
+main.addEventListener("input", event => {
+  if (event.target.id === "csv") document.querySelector("#report").replaceChildren();
+  if (event.target.matches("#target, #amount")) {
+    event.target.removeAttribute("aria-invalid");
+    document.querySelector("#error").textContent = "";
+  }
 });
 
 main.addEventListener("click", event => {
   const button = event.target.closest("button");
   if (!button) return;
-  const {action, watch, filter} = button.dataset;
+  const {action, watch, filter, days} = button.dataset;
   if (watch) {
-    if (watched.has(watch)) watched.delete(watch);
+    const tracked = watched.has(watch);
+    if (tracked) watched.delete(watch);
     else watched.add(watch);
-    if (location.hash === "#watchlist") render();
-    else button.setAttribute("aria-pressed", watched.has(watch));
-  } else if (filter || action === "clear") {
-    category = filter || "All";
-    if (!filter) {
-      query = "";
-      document.querySelector("#search input").value = "";
-      document.querySelector("#catalogue").focus();
+    if (location.hash === "#watchlist") return render();
+    button.setAttribute("aria-pressed", !tracked);
+    if (button.classList.contains("track")) {
+      const label = tracked ? "Track price" : "Tracking";
+      button.setAttribute("aria-label", label);
+      button.innerHTML = icon("bookmark") + label;
     }
+  } else if (days !== undefined) {
+    main.innerHTML = detail(currentItem(), Number(days));
+    main.querySelector(`[data-days="${days}"]`).focus({preventScroll: true});
+  } else if (action === "example") {
+    const field = main.querySelector("#search input");
+    field.value = listings.find(p => p.id === "mug").url;
+    field.focus();
+  } else if (action === "remove-alert") {
+    targets.delete(currentItem().id);
+    location.hash = "alerts";
+  } else if (action === "sample") {
+    main.querySelector("#file").value = "";
+    main.querySelector("#csv").value = sampleCsv;
+    main.querySelector("#report").replaceChildren();
+  } else if (action === "apply") {
+    finishIntake(reviewCsv(main.querySelector("#csv").value, listings, parsePaise), false);
+  } else if (action === "clear") {
+    searchFor("");
+  } else if (filter) {
+    category = filter;
     updateResults();
   } else if (action === "confirm" && draft) {
     receipt = draft;
@@ -326,8 +370,10 @@ main.addEventListener("click", event => {
     draft = undefined;
     location.replace("#confirmed");
   } else if (action === "drop") {
-    const mug = products.find(product => product.id === "mug");
-    if (price(mug) === 30000) mug.prices.push(19900);
+    const mug = listings.find(item => item.id === "mug");
+    if (canDrop(mug)) {
+      mug.points.push({...mug.points.at(-1), price: 19900, time: startTime + week * 6, source: "Scenario"});
+    }
     render();
     document.querySelector(".drop").scrollIntoView({block:"nearest"});
   }
