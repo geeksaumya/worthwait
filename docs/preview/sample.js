@@ -3,13 +3,13 @@
 // The prototype only models one browser visit. All products and prices are fictional.
 // Prices are integer INR paise. Observations are weekly from 1 Nov to 6 Dec.
 const products = [
-  { id: "headphones", name: "Studio headphones", variant: "Honey · Over-ear", category: "Audio",
+  { id: "headphones", name: "Studio headphones", variant: "Ivory · Over-ear", category: "Audio",
     seller: "Echo Room", prices: [289900, 259900, 259900, 269900, 249900, 229900] },
   { id: "mug", name: "Speckled mug", variant: "Terracotta · 350 ml", category: "Home",
     seller: "Clay House", prices: [35000, 34000, 36000, 32900, 31900, 30000] },
-  { id: "tote", name: "Market tote", variant: "Moss · 16 L", category: "Bags",
+  { id: "tote", name: "Market tote", variant: "Oxblood · 16 L", category: "Bags",
     seller: "Field Goods", prices: [95000, 87500, 84900, 89900, 89900, 85000] },
-  { id: "camera", name: "Pocket camera", variant: "Pine · 35 mm", category: "Cameras",
+  { id: "camera", name: "Pocket camera", variant: "Black · 35 mm", category: "Cameras",
     seller: "Still Studio", prices: [420000, 429900, 419900, 399900, 409900, 389900] },
 ];
 

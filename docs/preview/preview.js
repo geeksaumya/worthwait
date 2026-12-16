@@ -35,7 +35,7 @@ function icon(name) {
 }
 
 function artwork(product) {
-  return `<div class="art ${product.id}"><img alt="" src="${product.id}.svg"></div>`;
+  return `<div class="art ${product.id}"><img alt="" src="images/${product.id}.webp"></div>`;
 }
 
 function bookmark(product) {
@@ -70,28 +70,18 @@ function explore() {
   const categories = ["All", ...new Set(products.map(product => product.category))];
   return `
     <section class="hero">
-      <div class="wrap hero-inner">
+      <div class="hero-inner">
         <div class="intro">
           <h1>Good things are<br><em>worth the wait.</em></h1>
-          <p>Track prices and plan your savings before you buy.</p>
+          <p>Follow prices and set a virtual savings goal for something you love.</p>
           <form role="search" id="search">
             ${icon("search")}
             <input aria-label="Search products" type="search" placeholder="Search products" maxlength="100">
-            <button class="primary">Search</button>
+            <button class="primary">Search ${icon("arrow")}</button>
           </form>
         </div>
         <div class="scene" aria-hidden="true">
-          <svg viewBox="0 0 520 368" fill="none">
-            <ellipse cx="275" cy="193" rx="190" ry="156" fill="#d3dfb6" transform="rotate(-18 275 193)"/>
-            <path d="M30 253C-23 191 393 3 480 87c65 63-349 267-435 207" stroke="#708968" stroke-width="1.5" stroke-dasharray="5 6"/>
-            <g stroke="#28483e" stroke-linecap="round" stroke-width="2.5" stroke-linejoin="round">
-              <path d="M93 93q25-1 28-35 3 34 27 35-25 2-27 31-2-29-28-31Z" fill="#ffc765"/>
-              <path d="M63 122q13-1 15-19 2 18 15 19-13 1-15 19-2-18-15-19Z" fill="#fff9dc"/>
-              <path d="M403 310q20-1 22-28 2 27 22 28-20 2-22 27-2-25-22-27Z" fill="#ffc765"/>
-              <path d="m416 56 8-21m5 33 24-14m-18 27 23-1"/>
-            </g>
-          </svg>
-          <img alt="" src="camera.svg">
+          <img src="images/hero.webp" alt="" fetchpriority="high" width="1536" height="1024">
         </div>
       </div>
     </section>
@@ -115,10 +105,10 @@ function chart(product) {
   return `<section class="chart">
     <h2>Price history</h2>
     <p class="muted">${values.length} weekly samples · ${product.seller} · 2026</p>
-    <svg viewBox="0 0 380 110" aria-hidden="true" fill="none" stroke="#28483e">
-      <path d="M14 18h352M14 53h352M14 88h352" stroke="#cccfc6" stroke-dasharray="5 4"/>
+    <svg viewBox="0 0 380 110" aria-hidden="true" fill="none" stroke="var(--forest)">
+      <path d="M14 18h352M14 53h352M14 88h352" stroke="var(--line)" stroke-dasharray="5 4"/>
       <polyline points="${points.join(" ")}" stroke-width="2.6"/>
-      ${points.map(([x,y]) => `<circle cx="${x}" cy="${y}" r="4" fill="#c6d6a4" stroke-width="2"/>`).join("")}
+      ${points.map(([x,y]) => `<circle cx="${x}" cy="${y}" r="4" fill="var(--paper)" stroke-width="2"/>`).join("")}
     </svg>
     <div class="between muted"><span>${dates[0]}</span><span>${dates[values.length - 1]}</span></div>
     <dl class="stats"><div><dt>Low</dt><dd>${money(low)}</dd></div>
@@ -249,7 +239,7 @@ function admin() {
       <section><h2>Record a price</h2>
         <fieldset disabled><label>Product<select><option>Speckled mug</option></select></label>
         <label>Seller<select><option>Clay House</option></select></label>
-        <label>Observed price (₹)<input value="300"></label>
+        <label>Observed price (₹)<input placeholder="Enter price"></label>
         <button class="primary">Add price</button><button class="secondary">Import CSV</button>
         <button class="secondary">Add product</button><button class="secondary">Add seller</button></fieldset>
       </section>

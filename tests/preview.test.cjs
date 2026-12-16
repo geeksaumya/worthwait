@@ -30,13 +30,17 @@ test("all fixture series have dates and positive paise", () => {
 });
 
 test("text and button colors meet a 4.5 to 1 contrast target", () => {
+  const css = require("node:fs").readFileSync(require.resolve("../docs/preview/style.css"), "utf8");
+  const colors = Object.fromEntries([...css.matchAll(/--(\w+): #([\da-f]{6});/g)]
+    .map(([,name,value]) => [name,value]));
+  const { paper, ink, rose, forest, muted, beige } = colors;
   function luminance(rgb) {
     const channels = rgb.match(/../g).map(hex => parseInt(hex,16) / 255)
       .map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
     return .2126 * channels[0] + .7152 * channels[1] + .0722 * channels[2];
   }
-  for (const [fg,bg] of [["252525","f8f6f1"], ["28483e","e7ecdc"], ["28483e","ffffff"],
-    ["5c665e","f8f6f1"], ["28483e","e9ecde"], ["3e5548","e7ecdc"], ["922e1b","f8f6f1"]]) {
-    assert.ok((luminance(bg)+.05) / (luminance(fg)+.05) >= 4.5);
+  for (const [fg,bg] of [[ink,paper], [ink,beige], [rose,beige], [rose,paper], [muted,paper],
+    [forest,"ffffff"], [forest,paper], [ink,"f2e9de"], [ink,"f2dfdc"], ["922e1b",paper]]) {
+    assert.ok((luminance(bg)+.05) / (luminance(fg)+.05) >= 4.5, `${fg} on ${bg}`);
   }
 });

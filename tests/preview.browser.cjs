@@ -46,6 +46,7 @@ async function checkFlow(browser, width) {
   await heading("Explore products");
   assert.equal(await page.locator(".card").count(), 4);
   assert.ok(await page.evaluate(() => [...document.images].every(image => image.naturalWidth > 0)));
+  assert.equal(await page.locator('img[src^="images/"][src$=".webp"]').count(), 5);
   const [artBottom, inputTop] = await page.evaluate(() =>
     [document.querySelector(".scene").getBoundingClientRect().bottom,
       document.querySelector("#search").getBoundingClientRect().top]);
