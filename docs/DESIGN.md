@@ -4,9 +4,19 @@ Open [the offline prototype](preview/index.html) from a local checkout. It uses 
 
 ## Visual direction
 
-![Hourglass concept](preview/mark.svg)
+<img src="preview/mark.svg" width="35" height="38" alt="WorthWait hourglass outline">
 
-The hourglass pairs a charcoal outline with rose sand. The desktop layout places the search field alongside a sunlit still life. Small screens stack the image above the headline and keep the search field full width. A serif wordmark and display type distinguish product names from prices and controls. All imagery is served locally. See the [image provenance record](SOURCE_REGISTER.md).
+The hourglass is a single charcoal outline with a transparent interior. Its 1.4-unit stroke follows the original path in a 32 × 40 viewBox. The header displays it at 35 × 38 pixels on desktop and 29 × 32 pixels on smaller screens.
+
+The desktop layout places the search field alongside a sunlit still life. Small screens stack the image above the headline and keep the search field full width. All imagery is served locally. See the [image provenance record](SOURCE_REGISTER.md).
+
+## Typography
+
+Display headings, product titles and body text request weight 350. Navigation, buttons, catalogue prices and notices use 400. The WorthWait wordmark, form labels, selected filters and key amounts use 500. Font sizes, line heights and spacing carry the hierarchy.
+
+System fonts can map a requested weight to the nearest available face. On systems with only regular and bold Georgia, a fine background-colored edge lightens the display headings without changing their widths. Forced-color mode leaves that adjustment off.
+
+## Palette and layout
 
 | Token | Value | Use |
 | --- | --- | --- |
