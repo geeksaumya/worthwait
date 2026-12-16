@@ -7,6 +7,9 @@
 | public | GET `/health` | Minimal health status without secrets |
 | public | GET `/products?search=mouse&category=audio&page=1&per_page=20`, `/products/{id}`, `/sellers` | Trimmed, case-insensitive, bounded listing and detail reads. No matches returns an empty collection. |
 | public | GET `/products/{id}/prices`, `/products/{id}/analytics`, `/products/{id}/discount-analysis` | Filter by listing or unambiguous seller and variant. Include coverage, observation times, source, shipping and currency. |
+| public | POST `/products/resolve` | Match a known HTTPS product URL to a stored listing. No network fetch or raw URL logging. Unknown listing returns 404. |
+| public | GET `/products/{id}/sellers?variant_id=2` | Latest comparable observations per listing, each with its own timestamp, provenance, stock and price basis |
+| public | GET `/products/{id}/prediction?listing_id=4` | Conditional estimate with horizon, evaluation date and limitations. Return unavailable with a reason for unsupported data. |
 | admin session | POST `/admin/login`, `/admin/logout` | Authenticate and invalidate sessions |
 | admin only | POST `/admin/products`, `/admin/sellers`, `/admin/prices`, PATCH `/admin/products/{id}`, `/admin/sellers/{id}` | Create and maintain records, including deactivation |
 | admin only | POST `/admin/prices/import`, DELETE `/admin/prices/{id}` | Validated CSV report with row numbers and reasons, or audited invalidation of erroneous data |
@@ -17,7 +20,32 @@
 | owner | GET/PATCH `/alert-preferences/{watch_id}` | Explicit opt-in, threshold, channel and quiet hours |
 | owner | GET `/account/export`, DELETE `/account` | Authenticated export and policy-bound deletion |
 
-### Example virtual allocation
+## Product analysis
+
+A detail request returns identity, category, brand, description, permitted image, variants and listings. Select a single listing for charts, analytics and discount analysis. Reject ambiguous requests with 400. Accept inclusive UTC `from` and `to` filters and share a snapshot cutoff across the three reads. A known listing with no samples returns an empty array and null statistics. An unknown product returns 404.
+
+Example synthetic history for GET `/api/v1/products/12/prices?listing_id=4&from=2026-11-29T00:00:00Z`.
+
+```json
+{
+  "product_id":12, "variant_id":2, "seller_id":3, "listing_id":4,
+  "currency":"INR", "basis":"excluding_shipping", "synthetic":true,
+  "observations":[
+    {"observed_at":"2026-11-29T10:00:00Z","price":319.00,"mrp":450,"availability":"in_stock","source_type":"manual","source_reference":"demo-5"},
+    {"observed_at":"2026-12-06T10:00:00Z","price":300.00,"mrp":450,"availability":"in_stock","source_type":"manual","source_reference":"demo-6"}
+  ]
+}
+```
+
+For this window the analytics response reports count 2, current and minimum ₹300, maximum ₹319, mean ₹309.50, change −₹19 (−5.96%) and relative volatility 3.07%. Include coverage timestamps, freshness, source and units. Discount analysis returns 33.33% off the sample MRP and an insufficient-history status. Use [the same definitions](DATABASE.md) in HTML and JSON.
+
+## Observation writes
+
+POST `/admin/prices` takes a listing ID, observed instant with offset, price, optional MRP, currency, availability and source reference. Derive actor, source method and creation time server-side. Refuse invalid, conflicting, future or unauthorized observations. DELETE invalidates with an audit reason.
+
+POST `/admin/prices/import` accepts a bounded CSV with header `product_name,seller_name,price,mrp,currency,availability,observed_at`. Match exactly one existing listing. Validate every row using the manual rules. Return counts and row-level reasons. Preview first, confirm the reviewed file digest and revalidate inside a transaction. If any row is invalid, write zero. Skip reported exact duplicates. Return inserted, rejected and skipped counts. Keep demo imports isolated.
+
+## Optional virtual allocation
 
 After authentication send POST `/api/v1/goals/12/allocations` with a CSRF token and a new `Idempotency-Key` for this operation. The server derives ownership from the session. Example with ₹300 available and a ₹300 goal in a synthetic dataset.
 

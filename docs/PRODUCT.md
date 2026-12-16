@@ -1,17 +1,29 @@
 # WorthWait
 
-WorthWait helps shoppers compare recorded prices and decide how much to set aside for a specific product. The interactive design preview uses a fictional catalogue. Prices come from dated examples and do not represent live offers.
+WorthWait is a **smart price history and product analysis platform**. It helps a shopper answer a specific question. How does this seller’s current price compare with the same product’s past prices and other sellers’ latest observations?
 
-## What saving means
+## From lookup to a decision
+
+1. Search by product, category or a known retailer URL. A link identifies a stored listing. Pasting it never contacts the retailer.
+2. Inspect the exact variant, seller, dated chart and underlying observations. Change the period to see how sample coverage affects statistics.
+3. Compare other sellers on the same price basis. Check timestamps, stock and source before interpreting a difference.
+4. Compare the reduction from MRP with the difference from the historical mean. An advertised reduction alone says little about the usual price.
+5. Track a listing or set a target. Optionally open SaveCart for a virtual goal.
+
+The [interactive preview](../README.md) uses fictional products, sellers and prices. Local admin input illustrates how timestamps and sources affect the analysis. All changes reset on reload. There is no external data collection, sign-in, notification delivery or forecast.
+
+## Evidence and limits
+
+Manual observations and validated CSV imports precede automated sources. Real collection requires documented permission. Missing observations stay missing. Forecasts require an evaluated model on sufficient comparable observations. See [data design](DATABASE.md) and [source register](SOURCE_REGISTER.md).
+
+## Optional SaveCart
 
 A shopper selects a product, reviews an amount and confirms a **virtual** allocation. The confirmation shows how much of the sample budget is set aside. No money moves, no bank balance is checked and no purchase, order or delivery occurs. The preview resets on reload.
 
 If the recorded price falls from ₹300 to ₹199, someone who set aside ₹300 could have ₹101 left after a separate purchase. Someone who set aside ₹150 would still need ₹49. The price change alone leaves both allocations unchanged. The calculation excludes shipping.
 
-## Scope
+### Boundaries
 
 The application design separates seller-specific price history from savings history. Historical samples must identify the variant, seller, currency, source and observation time. Estimated savings should always be distinguishable from reported spending.
 
 The design also separates virtual plans from possible future transfers. Any actual transfer would require an authorized regulated partner, explicit consent, confirmed status, safe recovery and independently reviewed controls. WorthWait does not hold customer money. There is no live payment, banking or retailer integration.
-
-[Browse the interactive preview source and setup instructions](https://github.com/geeksaumya/worthwait/tree/codex/milestone-0)

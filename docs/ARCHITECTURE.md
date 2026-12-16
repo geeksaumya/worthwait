@@ -7,7 +7,7 @@ WorthWait currently runs as a static design prototype. Opening `docs/preview/ind
 ```mermaid
 flowchart TD
   B[Browser · Jinja HTML, CSS, JS and Chart.js] -->|HTTPS| F[Flask factory · web and API blueprints]
-  F -->|validate input, session, ownership and CSRF| S[Catalogue, analytics and SaveCart services]
+  F -->|validate input, session, ownership and CSRF| S[Catalogue, price history, analytics and comparison]
   S --> Q[SQLAlchemy queries and transactions]
   Q --> DB[(SQLite locally · PostgreSQL hosted)]
   W[Scheduled worker] -->|permitted observations| S
@@ -15,7 +15,12 @@ flowchart TD
   W -->|consented alerts| N[Notification channel]
   W --> A[Approved listing sources only]
   DB -->|permitted time series| E[Offline evaluation]
-  S -. isolated transfer commands .-> P[Provider adapter]
+  F -->|admin session| I[Manual price entry and CSV review]
+  I -->|validated observations| S
+  E --> M[Pandas and NumPy quality checks · scikit-learn evaluation]
+  F -. optional goals .-> G[SaveCart]
+  G --> Q
+  G -. isolated transfer commands .-> P[Provider adapter]
   P --> T[Test environment]
   P -. written approvals .-> R[Regulated partner]
   R -. verified events and statements .-> V[Event processing and reconciliation]
@@ -24,7 +29,15 @@ flowchart TD
 
 One web service serves HTML and JSON. Use a shared service layer for server-rendered pages and API clients so validation and business rules do not drift. Route handlers parse transport details, check authentication and return safe errors. Explicit validators check types and bounds. Services scope reads to the current user and own transactions. SQLAlchemy represents relationships, queries and constraints. Add independent workers only when work needs scheduling or retries. See [contracts](API.md) and [decisions](DECISIONS.md).
 
+## From lookup to analysis
+
+Name and category queries return active products. A URL is matched against stored listing identities only. A match opens the exact seller and variant. An unknown URL yields a no-match result. Do not fetch it or log its parameters. The detail page reads the selected time series and latest comparable snapshots in one consistent snapshot. Changing the seller replaces the entire series. The chart, statistics and discount message share a single filtered response and accessible data table.
+
+The local preview uses an offline SVG plot. The connected frontend uses Chart.js with a time axis and the same table. Tracking and alert preferences refer to a listing independently of any optional savings goal. Publishing price history has no dependency on accounts, providers or forecasting.
+
 ## Proposed relational model
+
+See [database design and calculation rules](DATABASE.md) for field definitions, source isolation and thresholds.
 
 ```mermaid
 erDiagram
@@ -62,8 +75,8 @@ erDiagram
 
 ## Read and write flows
 
-1. **Price history.** Resolve the requested product, variant and listing. Filter by permission, provenance, currency, price basis and date range. Read ascending observations. Compute latest, low/high, mean, previous change and percentage. Keep exact amounts until display rounding. Distinguish a missing previous value or zero denominator from 0%. Disclose coverage, seller, shipping and freshness. Use the PoC heuristics with an insufficient-history result under five observations. Document and test proximity thresholds before exposing them. Never fabricate intervening prices.
-2. **CSV.** Require an authorized admin. Bound upload bytes and rows, validate headers, dates, prices and existing identities, and flag ambiguous mappings. Preview accepted, duplicate and rejected rows with reasons. Write accepted rows atomically and return an explicit import report. No arbitrary URL retrieval.
+1. **Price history.** Resolve the requested product, variant and listing. Filter by permission, provenance, currency, price basis and date range. Read ascending observations. Compute latest, low/high, mean, relative volatility, previous change and percentage. Keep exact amounts until display rounding. Distinguish a missing previous value or zero denominator from 0%. Disclose coverage, seller, shipping and freshness. Use the PoC heuristics with an insufficient-history result under five observations. Separate the MRP discount from comparison with the historical mean. Never fabricate intervening prices.
+2. **CSV.** Require an authorized admin. Bound upload bytes and rows, validate headers, dates, prices and existing identities, and flag ambiguous mappings. Preview accepted, duplicate and rejected rows with reasons. Reject a batch with invalid or conflicting rows. On confirmation skip exact duplicates, write new rows atomically and return an explicit import report. No arbitrary URL retrieval.
 3. **Virtual allocation.** Authenticate and verify CSRF. In one transaction lock the owner's budget row in PostgreSQL, resolve idempotency, then check available funds, currency and goal ownership. Use serialized writes in local SQLite and run competing-write tests on PostgreSQL. Append balanced postings and store the response before commit. Only then display confirmation. Same key and payload replays the result. A changed payload conflicts. Correct errors with compensating events.
 4. **Alerts.** Store an outbox record alongside a confirmed observation. A worker checks the previous comparable price, user consent and quiet hours, then records a deduplicated result or a bounded retry. Suppress stale, repeated and backfilled drops. Recompute potential remainder at display time. Never post ledger entries from a price event.
 5. **Transfers.** Design for the sandbox first. Persist the intent and a unique operation key before attempting a partner call. Authenticate signed events, deduplicate, validate reference, amount, currency, environment and expected transitions, then commit the outcome and notification together. A browser redirect cannot prove success. Query the partner on timeout, reconcile events to statements, quarantine discrepancies and block repeat debits. Record refunds, reversals and withdrawals as linked operations. Use only authorized partner mechanisms for reallocations. Verify all controls before release.
@@ -84,5 +97,5 @@ The price row illustrates the absence of a write. A partial ₹150 allocation at
 - **Deployment.** Run branch tests, dependency and secret checks, migration checks and browser smoke tests. Deploy an accepted revision through a protected environment to one HTTPS web service running Gunicorn with managed PostgreSQL. Version deployment configuration, keep credentials in host secrets, limit database privileges, disable debug, run migrations once and verify health, charts and restart persistence. Record cost before provisioning. No cloud vendor selected.
 - **Access control.** Require password hashing, rate limits, secure session cookies, CSRF, ownership checks and negative tests. No automatic fetch of user URLs. Restrict future outbound calls by approved host, address, redirect, response size and timeout. Minimize personal data. Document retention and export/deletion handling before accepting real accounts.
 - **Operations.** Use request IDs, redacted structured logs, latency/error counts, job age and delivery failures. Set alert thresholds from observed traffic. Verify backup restoration in isolation and roll back to a compatible app revision after failed smoke tests. Back up before risky migrations. Rehearse failure handling and record actual results before launch.
-- **Evaluation.** Split permitted series chronologically. Compare the last observed price with a simple regression on held-out dates. Publish MAE, RMSE and coverage, or withhold forecasts. Test exact variant matches before estimating textual similarity.
+- **Evaluation.** Use Pandas and NumPy to inspect gaps and sampling bias in permitted series. Split chronologically. Compare the last observed price with a scikit-learn regression using only prior information on held-out dates. Publish MAE, RMSE and coverage, or withhold forecasts. Test exact variant matches before estimating textual similarity.
 - **Partner transfers.** Monitor pending age, duplicate events, reconciliation differences and withdrawal failures. Disable new transfer initiation during an incident while preserving status, support and recovery paths. Independent reviews and written authorizations remain mandatory. See [scope and financial boundaries](PRODUCT.md).
