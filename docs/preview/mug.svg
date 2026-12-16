@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240">
+  <defs>
+    <linearGradient id="clay">
+      <stop stop-color="#b45f42"/><stop offset=".23" stop-color="#edab85"/><stop offset=".65" stop-color="#dc8c6a"/><stop offset="1" stop-color="#ab513d"/>
+    </linearGradient>
+    <pattern id="dots" width="29" height="23" patternUnits="userSpaceOnUse">
+      <path stroke="#713529" stroke-width="2" stroke-linecap="round" d="M3 7h.5m11 3h.2m8 10h.4M6 17h.1"/>
+    </pattern>
+  </defs>
+  <g stroke="#552f25" stroke-width="2.5" stroke-linejoin="round" transform="rotate(-7 160 120)">
+    <path fill="url(#clay)" fill-rule="evenodd" d="M189 76C305 26 305 176 192 166Zm21 17c64-32 59 57-6 52Z"/>
+    <path fill="#9f513e" d="M89 172v16c0 18 109 20 109 0v-16Z"/>
+    <path fill="url(#clay)" d="M64 62q-1 122 45 129 34 6 68 0 48-9 43-129Z"/>
+    <path fill="url(#dots)" opacity=".38" d="M64 62q-1 122 45 129 34 6 68 0 48-9 43-129Z"/>
+    <path d="M68 128q70 18 148 0l-7 25q-61 19-134 1Z" stroke="none" fill="#f6ddba"/>
+    <path d="M79 87q0 17 4 31" stroke="#ffceab" stroke-width="5" stroke-linecap="round"/>
+    <ellipse cx="142" cy="62" rx="78" ry="18" fill="#ffe4c5"/>
+    <ellipse cx="142" cy="62" rx="69" ry="12" fill="#9f533a" stroke-width="1.5"/>
+    <path d="M80 67q60-16 124 0-65 15-124 0" fill="#763525" stroke="none"/>
+  </g>
+</svg>
