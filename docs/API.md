@@ -1,10 +1,24 @@
-# Proposed HTTP API
+# HTTP API
 
-**No endpoint is live.** The local prototype has no HTTP dependency. Prefix all paths below with `/api/v1`. Use JSON, except for multipart CSV ingestion. Retain legacy rupee fields in catalogue responses as exact decimal numbers on the wire. Use integer paise for new money fields and internal arithmetic. Use UTC ISO 8601 timestamps and explicit currency.
+## Implemented locally
+
+`GET /api/v1/health` is a public readiness check. It opens a SQLAlchemy connection, executes `SELECT 1` and returns the connection to the pool. It needs no catalogue schema. The response never includes the database URL, driver, version or exception detail. API responses include `Cache-Control: no-store`.
+
+| Request or condition | HTTP status | JSON response |
+| --- | --- | --- |
+| Database responds | 200 | `{"status":"ok"}` |
+| Database connection or query fails | 503 | `{"error":{"code":"service_unavailable","message":"Service Unavailable"}}` |
+| POST to the health endpoint | 405 | `{"error":{"code":"method_not_allowed","message":"Method Not Allowed"}}` |
+| Unknown API route | 404 | `{"error":{"code":"not_found","message":"Not Found"}}` |
+
+The check confirms SQL connectivity only. It cannot establish that migrations have run or retailer data is current. The site root redirects to the self-contained browser example at `/preview/index.html`. Preview forms never submit to the API.
+
+## Proposed endpoints
+
+Only the health endpoint above is implemented. Prefix all paths below with `/api/v1`. Use JSON, except for multipart CSV ingestion. Retain legacy rupee fields in catalogue responses as exact decimal numbers on the wire. Use integer paise for new money fields and internal arithmetic. Use UTC ISO 8601 timestamps and explicit currency.
 
 | Authorization | Methods and paths | Purpose |
 | --- | --- | --- |
-| public | GET `/health` | Minimal health status without secrets |
 | public | GET `/products?search=mouse&category=audio&page=1&per_page=20`, `/products/{id}`, `/sellers` | Trimmed, case-insensitive, bounded listing and detail reads. No matches returns an empty collection. |
 | public | GET `/products/{id}/prices`, `/products/{id}/analytics`, `/products/{id}/discount-analysis` | Filter by listing or unambiguous seller and variant. Include coverage, observation times, source, shipping and currency. |
 | public | POST `/products/resolve` | Match a known HTTPS product URL to a stored listing. No network fetch or raw URL logging. Unknown listing returns 404. |

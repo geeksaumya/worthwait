@@ -1,6 +1,6 @@
 # Catalogue and price data design
 
-Proposed SQLAlchemy schema for SQLite development and hosted PostgreSQL. The static example uses in-memory objects only. See the [relationship diagram](ARCHITECTURE.md#proposed-relational-model).
+The Flask application connects to SQLite or PostgreSQL and executes a read-only readiness query. No domain tables or migrations have been introduced. The following schema is proposed. The static example uses in-memory objects only. See the [relationship diagram](ARCHITECTURE.md#proposed-relational-model).
 
 | Relation | Fields, constraints and access |
 | --- | --- |

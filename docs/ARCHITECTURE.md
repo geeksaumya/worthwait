@@ -1,8 +1,16 @@
 # WorthWait architecture
 
-WorthWait currently runs as a static design prototype. Opening `docs/preview/index.html` loads only local assets and synthetic records. The browser discards its in-memory choices on reload. There is no server, database, login, alert delivery, bank connection or provider in this prototype. The diagrams below describe the proposed service architecture.
+## Running service
 
-## Application boundaries
+The [application factory](../app/__init__.py) builds a Flask application per call. [Configuration](../app/config.py) reads environment variables, validates supported URLs and selects the psycopg 3 driver for PostgreSQL. The shared [SQLAlchemy extension](../app/database.py) binds a distinct engine to each application. It creates no tables on startup.
+
+The [health Blueprint](../app/routes/health.py) handles `GET /api/v1/health`. One read-only query checks connectivity. A connection context manager returns the connection even on exceptions. Database failure produces a short warning without driver diagnostics and HTTP 503. PostgreSQL uses pool pre-ping and five-second connection and pool wait limits. These settings do not impose a total deadline on query execution.
+
+The root redirects to the static preview. Only `docs/preview` is mounted as static content. The sample catalogue, tracking decisions, CSV exercises and SaveCart stay in browser memory and reset on reload. No server-side accounts, catalogue persistence, notification delivery or financial service exist.
+
+[CI](../.github/workflows/ci.yml) runs the preview, tests real SQLite and PostgreSQL connections, audits the pinned Python dependencies and scans Git history for exposed secrets. It has read-only repository permissions and no deployment step.
+
+## Proposed service boundaries
 
 ```mermaid
 flowchart TD

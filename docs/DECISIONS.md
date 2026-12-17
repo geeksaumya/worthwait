@@ -1,6 +1,6 @@
 # Architecture decisions
 
-The current implementation is an offline prototype. The remaining decisions describe the proposed service design and the boundaries of each component.
+The browser preview remains self-contained. The Flask service provides static delivery and a database readiness check. Other service capabilities described below are proposed.
 
 | Decision | Reason and consequence | Revisit when |
 | --- | --- | --- |
@@ -14,3 +14,5 @@ The current implementation is an offline prototype. The remaining decisions desc
 | 08 · Lookup before tracking | Catalogue search, time series, seller comparison and discount evidence are public reads. Tracking a listing is independent of any virtual goal. Each retailer link is an identity lookup with no network fallback. | Add a specific integration only after provenance and reuse review. |
 | 09 · One series per chart | Use one variant, seller, currency and price basis per series. Price statistics use the selected window. Seller snapshots show their own timestamps. Uneven sampling can bias an observation mean. | Evaluate time-weighted estimates only if sampling quality justifies them. |
 | 10 · Forecasts may be unavailable | A reproducible chronological validation must show benefit over the last price. Sparse or fictional examples cannot justify a numeric estimate. | Reassess after authorized observations cover the chosen horizon. |
+| 11 · Database readiness | A read-only SQL statement works before catalogue tables exist. Return 503 and a fixed warning on failure to avoid exposing driver details. Keep the preview available independently. | Separate process liveness from database readiness when an orchestrator needs both. |
+| 12 · Test with both databases | Isolated SQLite files keep local runs simple. A disposable PostgreSQL service verifies the same request path and driver in CI. Only a separate test URL activates PostgreSQL locally. | Add migration and constraint tests with the first persistent domain models. |

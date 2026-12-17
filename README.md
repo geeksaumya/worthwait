@@ -12,20 +12,37 @@ WorthWait is a **smart price history and product analysis platform**. Search for
 
 ## Try it locally
 
-Clone the preview branch.
+Use Python 3.11 from the repository root of this revision. The application starts with a local SQLite database and serves the standalone preview. No credentials or migration command are needed for local startup.
 
 ```sh
-git clone --branch codex/milestone-0 https://github.com/geeksaumya/worthwait.git
-cd worthwait
+python3.11 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+python -m pip check
+python -m pytest -q -rs
+python -m flask --app app run --host 127.0.0.1 --port 5055 --no-debugger --no-reload
 ```
 
-Open `docs/preview/index.html` directly in Chrome. No installation, environment file or server is needed for the preview. Alternatively, serve only the preview folder on your own machine.
+Open [WorthWait locally](http://127.0.0.1:5055/) or check [database readiness](http://127.0.0.1:5055/api/v1/health). The development server binds to loopback only. There is no public deployment.
+
+In a second terminal, check the HTTP response.
 
 ```sh
-python3 -m http.server 8765 --bind 127.0.0.1 --directory docs/preview
+curl -i http://127.0.0.1:5055/api/v1/health
 ```
 
-The optional local address is [127.0.0.1:8765](http://127.0.0.1:8765/). There is no public application deployment yet.
+A successful database query returns HTTP 200 with `{"status":"ok"}`. When the database is unavailable, the endpoint responds with HTTP 503. See [API behavior](docs/API.md). The preview data remains in browser memory. The health check never creates application tables.
+
+### Configuration
+
+- The Flask CLI reads a local `.env` when present. Use [.env.example](.env.example) as a reference. Keep real credentials out of Git. Other entry points must supply the environment.
+- Default `DATABASE_URL=sqlite:///worthwait.db` resolves under `instance/`. PostgreSQL uses psycopg 3. Set `DATABASE_URL` to an existing PostgreSQL database and provide credentials through the environment or a local password file.
+- Only use a dedicated test database for `TEST_POSTGRES_URL`. The two PostgreSQL tests skip when unset. For example, with a locally configured test database, run `TEST_POSTGRES_URL=postgresql://localhost/worthwait_test python -m pytest -q -rs`. CI supplies a disposable PostgreSQL 16 service.
+- `WORTHWAIT_ENV=production` requires PostgreSQL, debug disabled and a separate random `SECRET_KEY` of at least 32 characters. The local server is for development only. Do not use it to serve public traffic.
+
+### Explore the preview
+
+You can also open `docs/preview/index.html` directly without Python.
 
 1. Search for **mug** or choose **a sample retailer link** and press **Search**. The known URL `https://clay-house.example/mug` matches a stored listing. Unknown URLs never trigger a fetch.
 2. Open **Speckled mug**. Compare the six-observation average of ₹333 with the seven-day average of ₹309.50. Expand the dated table. Switch sellers to see a different series or an empty history.
@@ -47,11 +64,11 @@ Add `--screenshots` to the browser command to regenerate tracked desktop and mob
 
 ## Design and implementation
 
-The current preview uses local HTML, CSS, JavaScript and WebP imagery. The planned service uses a modular Flask app with SQLAlchemy, migrations, SQLite for local work, PostgreSQL for hosting and Chart.js for price history. Forecast evaluation uses Pandas, NumPy and scikit-learn only when sufficient permitted data is available. SaveCart is an optional virtual planning feature. Real savings transfers require an approved regulated partner and separate legal, security, provider and owner decisions. WorthWait must never take independent custody.
+The current preview uses local HTML, CSS, JavaScript and WebP imagery. The Flask application provides a SQLAlchemy database connection and readiness check. Catalogue tables, migrations, connected charts and authenticated writes are still pending. Forecast evaluation uses Pandas, NumPy and scikit-learn only when sufficient permitted data is available. SaveCart is an optional virtual planning feature. Real savings transfers require an approved regulated partner and separate legal, security, provider and owner decisions. WorthWait must never take independent custody.
 
 - [Product overview and savings boundaries](docs/PRODUCT.md)
 - [Architecture and ERD](docs/ARCHITECTURE.md) · [Database and calculation rules](docs/DATABASE.md)
-- [Proposed API](docs/API.md) and [decision record](docs/DECISIONS.md)
+- [API and proposed contracts](docs/API.md) and [decision record](docs/DECISIONS.md)
 - [Synthetic data and source permissions](docs/SOURCE_REGISTER.md)
 
 This is an AI-assisted project developed with OpenAI Codex. Samples are fictional and product imagery is AI-generated for this preview. No third-party product feeds or images are bundled. No general redistribution license has been selected.
