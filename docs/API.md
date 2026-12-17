@@ -13,6 +13,12 @@
 
 The check confirms SQL connectivity only. It cannot establish that migrations have run or retailer data is current. The site root redirects to the self-contained browser example at `/preview/index.html`. Preview forms never submit to the API.
 
+## Persistence boundary
+
+The [catalogue schema](DATABASE.md) exists independently of the HTTP contract. Migrations run through the Flask CLI. Catalogue and administrator endpoints still return 404. Creating a database does not authorize a source or create a login.
+
+The proposed price reads resolve a product and seller from the observation’s listing. Include only valid points for a single price basis, with source type, source reference and observed time. The proposed correction endpoint records the actor, UTC time and reason. An invalidated point stays in audit history.
+
 ## Proposed endpoints
 
 Only the health endpoint above is implemented. Prefix all paths below with `/api/v1`. Use JSON, except for multipart CSV ingestion. Retain legacy rupee fields in catalogue responses as exact decimal numbers on the wire. Use integer paise for new money fields and internal arithmetic. Use UTC ISO 8601 timestamps and explicit currency.

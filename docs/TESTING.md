@@ -1,18 +1,21 @@
 # Verification
 
-## Flask and database connectivity
+## Flask, migrations and database integrity
 
-Verified on 17 December 2026 using Python 3.11.13 and PostgreSQL 16.15. A second virtual environment installed the development requirements, passed `pip check` and matched the tested package versions. See [setup and commands](../README.md#try-it-locally).
+Verified on 17 December 2026 using Python 3.11.13 and PostgreSQL 16.15. A second virtual environment installed the development requirements, passed `pip check` and ran the complete suite. See [setup and commands](../README.md#try-it-locally).
 
 | Test | Result |
 | --- | --- |
-| `python -m pytest -q -rs` with no test server URL | 19 passed, two PostgreSQL cases skipped explicitly |
-| Same command with a separate `TEST_POSTGRES_URL` | 21 passed, no skips. Tests verify the actual dialect, SQL execution, connection release and a bound parameter on both engines. |
+| `python -m pytest -q -rs` with no test server URL | 31 passed, 13 PostgreSQL cases skipped explicitly |
+| Same command with a separate `TEST_POSTGRES_URL` | 44 passed, no skips. Tests verify the actual dialect, SQL execution, connection release and a bound parameter on both engines. |
+| Migration lifecycle | Started from empty stores, checked the revision and schema against model metadata, downgraded an empty catalogue and upgraded again. Repeating the upgrade retained data. Downgrade with data was rejected before dropping any table. |
+| Persistence | A fresh connection loaded ordered prices, computed search keys, variant attributes, UTC instants and source evidence after deactivation. |
+| Data integrity | Tested invalid references, mixed datasets, duplicate and conflicting readings, invalid amounts, missing offsets and unsupported codes. Corrections kept the original. Bulk update, delete and SQLite replacement attempts failed. |
 | Failure and recovery | An inaccessible SQLite path returned 503. Making the directory available restored 200. A simulated driver error verified redaction in the response and logs. |
 | HTTP smoke test | GET health returned 200. POST returned 405 with an Allow header. Unknown API path returned JSON 404. Static HTML and the analysis script matched the preview files byte for byte. |
 | Dependency and secret checks | pip-audit checked pinned Python requirements. Gitleaks scanned Git history with redaction. Neither reported findings in the local checks. |
 
-The [workflow](../.github/workflows/ci.yml) provisions its own PostgreSQL service. The test suite never uses the normal application database URL. Scanners cover recognized vulnerabilities and patterns only. These tests do not validate any future schema or production deployment.
+The [workflow](../.github/workflows/ci.yml) provisions its own PostgreSQL service. SQLite cases use temporary files. PostgreSQL migration cases create and remove a fresh schema selected through the connection search path. Tests verify the active schema before applying DDL. Only use a dedicated test database. Scanners cover recognized vulnerabilities and patterns only. Metadata comparison alone does not check triggers. Separate tests exercise their behavior. Production deployment and backup restoration remain unverified.
 
 ## Browser preview
 

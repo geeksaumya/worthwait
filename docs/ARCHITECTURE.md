@@ -6,9 +6,9 @@ The [application factory](../app/__init__.py) builds a Flask application per cal
 
 The [health Blueprint](../app/routes/health.py) handles `GET /api/v1/health`. One read-only query checks connectivity. A connection context manager returns the connection even on exceptions. Database failure produces a short warning without driver diagnostics and HTTP 503. PostgreSQL uses pool pre-ping and five-second connection and pool wait limits. These settings do not impose a total deadline on query execution.
 
-The root redirects to the static preview. Only `docs/preview` is mounted as static content. The sample catalogue, tracking decisions, CSV exercises and SaveCart stay in browser memory and reset on reload. No server-side accounts, catalogue persistence, notification delivery or financial service exist.
+The root redirects to the static preview. Only `docs/preview` is mounted as static content. The sample catalogue, tracking decisions, CSV exercises and SaveCart stay in browser memory and reset on reload. The migrated catalogue can store records through SQLAlchemy. No connected catalogue routes, sign-in, notification delivery or financial service exist.
 
-[CI](../.github/workflows/ci.yml) runs the preview, tests real SQLite and PostgreSQL connections, audits the pinned Python dependencies and scans Git history for exposed secrets. It has read-only repository permissions and no deployment step.
+[CI](../.github/workflows/ci.yml) runs the preview, exercises real SQLite and PostgreSQL migrations and queries, audits the pinned Python dependencies and scans Git history for exposed secrets. It has read-only repository permissions and no deployment step.
 
 ## Proposed service boundaries
 
@@ -43,17 +43,27 @@ Name and category queries return active products. A URL is matched against store
 
 The local preview uses an offline SVG plot. The connected frontend uses Chart.js with a time axis and the same table. Tracking and alert preferences refer to a listing independently of any optional savings goal. Publishing price history has no dependency on accounts, providers or forecasting.
 
-## Proposed relational model
+## Catalogue relationships
 
-See [database design and calculation rules](DATABASE.md) for field definitions, source isolation and thresholds.
+The [models](../app/models) and [initial migration](../migrations/versions/0001_catalogue.py) implement these relationships. The store has at most one dataset designation. Each observation refers to one listing and one source. An administrator is required when invalidating a measurement. See [database rules](DATABASE.md).
 
 ```mermaid
 erDiagram
-  PRODUCT ||--|{ VARIANT : describes
+  PRODUCT ||--o{ VARIANT : describes
   VARIANT ||--o{ LISTING : offered_as
   SELLER ||--o{ LISTING : offers
+  DATASET ||--o{ SOURCE : scopes
   SOURCE ||--o{ OBSERVATION : attributes
   LISTING ||--o{ OBSERVATION : records
+  ADMINISTRATOR |o--o{ OBSERVATION : invalidates
+```
+
+## Proposed account and savings relationships
+
+The following tables are outside the catalogue migration. Listing, variant and observation refer to existing catalogue records.
+
+```mermaid
+erDiagram
   USER ||--o{ WATCH : owns
   WATCH }o--|| LISTING : follows
   USER ||--o{ GOAL : sets
@@ -75,7 +85,7 @@ erDiagram
 | Component | Keys and invariants |
 | --- | --- |
 | Catalogue | Product retains name, category, optional brand, description, permitted image, active and timestamps. Variant has a stable identifier and attributes. Seller has name, optional validated URL and active flag. Listing binds a variant to a seller with a stable seller SKU. Preserve product and seller IDs in API projections through the listing. Deactivate without erasing history. |
-| Observations | Primary IDs and foreign keys throughout. Unique listing, source record and observation time as applicable. Reject repeated identical samples, flag conflicting samples for review. Store observed and ingested UTC instants, positive integer paise, currency, optional nonnegative MRP and shipping, availability, source method and evidence reference. Index listing and observed time. Keep demo series isolated. Corrections supersede bad points with a reason. |
+| Observations | Primary IDs and foreign keys throughout. One active observation per listing, currency, price basis and UTC instant. Reject repeated identical samples, flag conflicting samples for review. Store observed and ingested UTC instants, positive integer paise, currency, optional nonnegative MRP and shipping, availability, source method and evidence reference. Index listing and observed time. Keep demo series isolated. Corrections supersede bad points with a reason. |
 | Accounts | Unique login identifier, password hash and session controls. Private manual products carry owner scope through all reads including search. Watch is unique per user and listing. Goal carries owner, exact variant, optional matching listing, target paise, currency and reconsideration date. |
 | Ledger | Unique budget per owner and currency. Immutable events group signed integer postings to available, goal, reported spending or declared-budget offset. Sum per event and currency is zero. Enforce same-owner references. Unique budget and request key, with payload digest, outcome, actor, UTC timestamp and optional correction reference. |
 | Alerts | Preference includes opt-in, threshold, timezone, quiet hours and channel. Unique delivery per preference, observation and trigger. Track status, attempts and next retry. |

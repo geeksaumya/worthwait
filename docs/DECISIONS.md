@@ -1,6 +1,6 @@
 # Architecture decisions
 
-The browser preview remains self-contained. The Flask service provides static delivery and a database readiness check. Other service capabilities described below are proposed.
+The browser preview remains self-contained. The Flask application provides static delivery, database readiness and explicit schema migrations. Other service capabilities described below are proposed.
 
 | Decision | Reason and consequence | Revisit when |
 | --- | --- | --- |
@@ -15,4 +15,8 @@ The browser preview remains self-contained. The Flask service provides static de
 | 09 · One series per chart | Use one variant, seller, currency and price basis per series. Price statistics use the selected window. Seller snapshots show their own timestamps. Uneven sampling can bias an observation mean. | Evaluate time-weighted estimates only if sampling quality justifies them. |
 | 10 · Forecasts may be unavailable | A reproducible chronological validation must show benefit over the last price. Sparse or fictional examples cannot justify a numeric estimate. | Reassess after authorized observations cover the chosen horizon. |
 | 11 · Database readiness | A read-only SQL statement works before catalogue tables exist. Return 503 and a fixed warning on failure to avoid exposing driver details. Keep the preview available independently. | Separate process liveness from database readiness when an orchestrator needs both. |
-| 12 · Test with both databases | Isolated SQLite files keep local runs simple. A disposable PostgreSQL service verifies the same request path and driver in CI. Only a separate test URL activates PostgreSQL locally. | Add migration and constraint tests with the first persistent domain models. |
+| 12 · Test with both databases | Isolated SQLite files keep local runs simple. A disposable PostgreSQL service verifies the same request path and driver in CI. Only a separate test URL activates PostgreSQL locally. | Extend parity checks with each new revision. |
+| 13 · Stable price identity | Variants distinguish sizes and configurations. A listing binds a variant to one seller. A partial unique index protects a price slot while allowing a corrected observation after recorded invalidation. | Introduce additional price bases only with explicit comparison rules. |
+| 14 · One dataset per database | A singleton dataset row and source foreign key prevent mixed synthetic and real observations. No migration seeds a dataset or approves a source. | Reconsider if isolation must be enforced at the infrastructure level across multiple environments. |
+| 15 · Preserve recorded measurements | Database triggers guard ORM and ordinary bulk SQL writes. Only the first audited invalidation can change a record. Maintaining two dialect implementations requires behavior tests on each engine. | Review and preserve triggers whenever rebuilding the history table. |
+| 16 · Explicit migration boundaries | Application startup and health reads never alter the schema. A guarded downgrade requires an empty catalogue. A failed upgrade should leave the prior schema and revision intact. | Rehearse forward recovery and backups for every data-bearing revision. |
