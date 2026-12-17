@@ -6,7 +6,7 @@ from flask import Flask, redirect, request, url_for
 from werkzeug.exceptions import HTTPException
 
 from .config import settings
-from .database import db
+from .database import init_database
 from .routes.health import health
 
 PREVIEW = Path(__file__).resolve().parents[1] / "docs" / "preview"
@@ -15,7 +15,7 @@ PREVIEW = Path(__file__).resolve().parents[1] / "docs" / "preview"
 def create_app() -> Flask:
     app = Flask(__name__, static_folder=PREVIEW, static_url_path="/preview")
     app.config.from_mapping(settings())
-    db.init_app(app)
+    init_database(app)
     app.register_blueprint(health, url_prefix="/api/v1")
 
     @app.get("/")

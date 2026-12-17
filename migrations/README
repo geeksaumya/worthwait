@@ -1,0 +1,7 @@
+WorthWait uses Flask-Migrate with the application engine. Run migrations from
+the repository root. See docs/DATABASE.md for preparation and recovery.
+
+Review every generated revision on both engines. Keep historical revisions
+independent of current ORM classes. Alembic metadata comparison does not verify
+triggers. Preserve the history guards when changing price_observations, including
+SQLite batch rebuilds. The tests run actual migrations against fresh databases.
