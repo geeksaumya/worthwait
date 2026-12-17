@@ -1,8 +1,12 @@
 """Keep tests independent of a developer's database and environment."""
 
 import os
+from uuid import uuid4
 
 import pytest
+from flask_migrate import upgrade
+from sqlalchemy import text
+from sqlalchemy.schema import CreateSchema, DropSchema
 
 from app import create_app
 from app.database import db
@@ -41,3 +45,41 @@ def connected_app(request, monkeypatch):
     yield application
     with application.app_context():
         db.engine.dispose()
+
+
+@pytest.fixture
+def migration_app(connected_app, monkeypatch):
+    """Run DDL only inside a fresh SQLite file or a unique PostgreSQL schema."""
+    with connected_app.app_context():
+        engine = db.engine
+
+    if engine.dialect.name == "sqlite":
+        with connected_app.app_context():
+            yield connected_app
+        return
+
+    schema = "test_" + uuid4().hex
+    with engine.begin() as connection:
+        connection.execute(CreateSchema(schema))
+    try:
+        url = engine.url.update_query_dict({"options": f"-csearch_path={schema}"})
+        monkeypatch.setenv("DATABASE_URL", url.render_as_string(hide_password=False))
+        application = create_app()
+        application.testing = True
+        with application.app_context():
+            with db.engine.connect() as connection:
+                assert connection.scalar(text("SELECT current_schema()")) == schema
+            try:
+                yield application
+            finally:
+                db.session.remove()
+                db.engine.dispose()
+    finally:
+        with engine.begin() as connection:
+            connection.execute(DropSchema(schema, cascade=True))
+
+
+@pytest.fixture
+def catalogue(migration_app):
+    upgrade()
+    return migration_app

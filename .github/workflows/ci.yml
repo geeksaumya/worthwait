@@ -26,7 +26,7 @@ jobs:
       - run: node tests/preview.browser.cjs
 
   api:
-    name: Flask on SQLite and PostgreSQL
+    name: Flask, migrations and integrity on SQLite and PostgreSQL
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     services:
@@ -52,7 +52,14 @@ jobs:
           cache-dependency-path: requirements*.txt
       - run: python -m pip install -r requirements-dev.txt
       - run: python -m pip check
-      - name: Exercise both database backends
+      - name: Check the documented migration commands
+        env:
+          DATABASE_URL: sqlite:///${{ runner.temp }}/catalogue.db
+        run: |
+          python -m flask --app app db upgrade
+          python -m flask --app app db current
+          python -m flask --app app db check
+      - name: Exercise migration cycles and both database backends
         env:
           TEST_POSTGRES_URL: postgresql://127.0.0.1:5432/worthwait_test
           PGUSER: worthwait
