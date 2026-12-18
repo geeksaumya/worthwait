@@ -81,3 +81,14 @@ class PriceObservation(db.Model):
         self.invalidation_reason = required_text(reason)
         self.invalidated_by = actor
         self.invalidated_at = utc_now()
+
+
+class ObservationRecorder(db.Model):
+    """The operator who entered a measurement, independent of any later correction."""
+
+    __tablename__ = "observation_recorders"
+
+    observation_id: Mapped[int] = mapped_column(
+        ForeignKey("price_observations.id", ondelete="RESTRICT"), primary_key=True
+    )
+    admin_id: Mapped[int] = mapped_column(ForeignKey("administrators.id", ondelete="RESTRICT"))
