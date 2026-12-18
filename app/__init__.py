@@ -37,9 +37,9 @@ def create_app() -> Flask:
         if request.path.startswith("/api/"):
             # Keep protocol headers such as Allow, but omit exception details.
             message = error.description if isinstance(error, InvalidInput) else error.name
-            response.data = app.json.dumps({
+            response.data = app.json.response({
                 "error": {"code": error.name.lower().replace(" ", "_"), "message": message}
-            })
+            }).data
             response.content_type = "application/json"
         return response
 

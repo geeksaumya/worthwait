@@ -73,6 +73,7 @@ def test_api_errors_preserve_method_headers(app):
     assert result.status_code == 405
     assert "GET" in result.allow
     assert result.json["error"]["code"] == "method_not_allowed"
+    assert result.data.endswith(b"\n")
     missing = client.get("/api/v1/absent")
     assert missing.status_code == 404
     assert missing.json["error"]["code"] == "not_found"
