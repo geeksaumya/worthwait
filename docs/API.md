@@ -13,25 +13,108 @@
 
 The check confirms SQL connectivity only. It cannot establish that migrations have run or retailer data is current. The site root redirects to the self-contained browser example at `/preview/index.html`. Preview forms never submit to the API.
 
-## Persistence boundary
+## Catalogue
 
-The [catalogue schema](DATABASE.md) exists independently of the HTTP contract. Migrations run through the Flask CLI. Catalogue and administrator endpoints still return 404. Creating a database does not authorize a source or create a login.
+Prefix each path with `/api/v1`. Except for the CSRF bootstrap and login, every `/admin` route requires an active administrator session. Send `X-CSRF-Token` for every admin POST or PATCH, including login and logout. Public lookups never require an account.
 
-The proposed price reads resolve a product and seller from the observation’s listing. Include only valid points for a single price basis, with source type, source reference and observed time. The proposed correction endpoint records the actor, UTC time and reason. An invalidated point stays in audit history.
+| Method | Path | Behavior |
+| --- | --- | --- |
+| GET | `/products?search=mug&category=home&page=1&per_page=20` | Active products in ascending ID order. Trimmed literal name substring and exact category. Both ignore letter case. Blank filters are ignored. |
+| GET | `/products/{id}` | Product, its variants and each active listing with an active seller. Includes brand, description, image URL, UTC timestamps, attributes, SKU and IDs. |
+| GET | `/sellers?page=1&per_page=20` | Active sellers, ordered by ID. |
+| POST | `/products/resolve` | Send `{"url":"https://shop.example/mug"}`. An exact stored match after trimming returns `product_id`, `variant_id`, `listing_id` and `seller_id`. Inactive or unknown listings return 404. No DNS lookup or network fetch. |
+| GET | `/admin/csrf` | Issue or reuse a CSRF token bound to the signed cookie. |
+| POST | `/admin/login` | Accept username and password. Return a new cookie and a rotated `csrf_token`. |
+| POST | `/admin/logout` | Revoke the matching database session and clear the cookie. |
+| POST | `/admin/products`, `/admin/sellers` | Create a record, returning 201 and its representation. Product creation also inserts the first variant atomically. |
+| GET, PATCH | `/admin/products/{id}`, `/admin/sellers/{id}` | Read or update a record, including inactive ones. Set `is_active` to false to hide publicly or true to restore. Preserve all history. |
+| POST | `/admin/products/{id}/variants` | Add a variant by unique `variant_key` and optional `attributes`. |
+| POST | `/admin/variants/{id}/listings` | Add a listing for an active product and seller using `seller_id`, `seller_sku` and optional `canonical_url`. |
+
+An empty collection returns 200 with `{"items":[],"page":1,"per_page":20,"total":0}`. Page numbers range from 1 to 100000 and page size from 1 to 100. Filters are limited to 200 characters for search and 120 for category. An out-of-range page within these limits returns an empty list with the matching total. Repeated and unknown parameters return 400.
+
+Send UTF-8 JSON objects up to 32 KiB. Duplicate and unknown fields are invalid. The following limits apply after trimming printable text.
+
+- Products require `name` (200 characters) and `category` (120). Optional fields are `brand` (120), `description` (4000) and `image_url`. A first variant defaults to key `default`. A custom key can be supplied at creation.
+- Sellers require `name` (180) and may include `website_url`. Names can repeat. Reference records by positive integer ID. PATCH accepts a subset of display fields and a boolean `is_active`. Send null to clear an optional field.
+- A variant key is limited to 160 characters. Supply up to 16 attributes with names up to 64 characters and values up to 160 characters or integers between −2147483647 and 2147483647. A SKU is limited to 180 characters and unique within its seller. A stored canonical URL is unique across listings.
+- Use only public HTTPS URLs with a domain, up to 2048 characters. Omit credentials, fragments, personal parameters and tracking tags. Query strings are significant for matching. The server treats URLs as identifiers. Only add approved public metadata and images. See [source permissions](SOURCE_REGISTER.md).
+
+A rejected request returns an error object such as `{"error":{"code":"bad_request","message":"Duplicate JSON field."}}`. Invalid input returns 400, absent authentication or incorrect credentials 401, denied access or invalid CSRF 403, missing records 404, unsupported methods 405, uniqueness conflicts 409, oversized JSON 413 and throttled login 429. Unexpected server failures return a generic 500. Missing session configuration or a failed database operation can return 503.
+
+## Try the catalogue
+
+Use a fresh **disposable local store** in a terminal with the [virtual environment](../README.md#try-it-locally) active. These examples use Bash, curl and jq. Use a unique temporary password of 15–256 characters at the hidden prompts. The server has no default credentials.
+
+```sh
+export WORTHWAIT_ENV=development
+export DATABASE_URL="sqlite:///$(mktemp -d)/demo.db"
+export SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+python -m flask --app app db upgrade
+python -m flask --app app create-admin operator
+python -m flask --app app run --host 127.0.0.1 --port 5056 --no-debugger --no-reload
+```
+
+In a second terminal, use the same virtual environment. Check the empty collection, invalid page (400), missing product (404) and anonymous write (401).
+
+```sh
+base=http://127.0.0.1:5056/api/v1
+curl -sS "$base/products"
+curl -i "$base/products?page=0"
+curl -i "$base/products/999"
+curl -i -X POST "$base/admin/sellers"
+```
+
+Sign in, create fictional records, then verify the detail, link and deactivation behavior. The password travels through standard input. The cookie file is temporary. Keep the session and its CSRF token private.
+
+```bash
+(
+  set -eu
+  set -o pipefail
+  jar=$(mktemp)
+  trap 'rm -f "$jar"' EXIT
+  csrf=$(curl -fsS -c "$jar" "$base/admin/csrf" | jq -er .csrf_token)
+  csrf=$(python -c 'import getpass, json; print(json.dumps(dict(username="operator", password=getpass.getpass())))' |
+    curl -fsS -b "$jar" -c "$jar" -H "X-CSRF-Token: $csrf" \
+      -H 'Content-Type: application/json' --data-binary @- "$base/admin/login" | jq -er .csrf_token)
+  # Authenticated request without CSRF returns 403.
+  curl -i -b "$jar" -X POST "$base/admin/products"
+  manage() {
+    curl -fsS -b "$jar" -H "X-CSRF-Token: $csrf" -H 'Content-Type: application/json' \
+      -X "$1" --data "$3" "$base/admin/$2"
+  }
+  seller=$(manage POST sellers '{"name":"Demo shop"}' | jq -er .id)
+  product=$(manage POST products '{"name":"Blue mug","category":"Home","variant_key":"350ml"}')
+  id=$(echo "$product" | jq -er .id)
+  variant=$(echo "$product" | jq -er '.variants[0].id')
+  listing=$(jq -nc --argjson seller "$seller" \
+    '{seller_id:$seller,seller_sku:"M350",canonical_url:"https://shop.example/mug"}')
+  manage POST "variants/$variant/listings" "$listing"
+  curl -fsS "$base/products?search=%20MUG%20&category=home"
+  curl -fsS "$base/products/$id"
+  curl -fsS -H 'Content-Type: application/json' \
+    --data '{"url":"https://shop.example/mug"}' "$base/products/resolve"
+  manage PATCH "sellers/$seller" '{"is_active":false}'
+  curl -fsS "$base/sellers"
+  manage PATCH "sellers/$seller" '{"is_active":true}'
+  manage POST logout ''
+)
+```
+
+Expect the same seller, product, variant and listing IDs in the detail and the resolution result. The empty seller list after deactivation shows the effect of changing visibility. Stop the local server after testing and discard the temporary database securely.
+
+The cookie is HttpOnly and SameSite=Lax. Production sets Secure and requires HTTPS. Sessions expire after 30 minutes. A new login replaces the previous session for the same operator. A process accepts up to five login attempts per direct client address and 60 total per rolling minute. Forwarded address headers are ignored. These counters reset on restart. Shared throttling and verified proxy settings are required before public hosting.
 
 ## Proposed endpoints
 
-Only the health endpoint above is implemented. Prefix all paths below with `/api/v1`. Use JSON, except for multipart CSV ingestion. Retain legacy rupee fields in catalogue responses as exact decimal numbers on the wire. Use integer paise for new money fields and internal arithmetic. Use UTC ISO 8601 timestamps and explicit currency.
+The following operations are pending. Prefix paths with `/api/v1`. Use JSON except for multipart CSV ingestion. Retain legacy rupee fields as exact decimal numbers on the wire. Use integer paise for new money fields and internal arithmetic. Use UTC ISO 8601 timestamps and explicit currency.
 
 | Authorization | Methods and paths | Purpose |
 | --- | --- | --- |
-| public | GET `/products?search=mouse&category=audio&page=1&per_page=20`, `/products/{id}`, `/sellers` | Trimmed, case-insensitive, bounded listing and detail reads. No matches returns an empty collection. |
 | public | GET `/products/{id}/prices`, `/products/{id}/analytics`, `/products/{id}/discount-analysis` | Filter by listing or unambiguous seller and variant. Include coverage, observation times, source, shipping and currency. |
-| public | POST `/products/resolve` | Match a known HTTPS product URL to a stored listing. No network fetch or raw URL logging. Unknown listing returns 404. |
 | public | GET `/products/{id}/sellers?variant_id=2` | Latest comparable observations per listing, each with its own timestamp, provenance, stock and price basis |
 | public | GET `/products/{id}/prediction?listing_id=4` | Conditional estimate with horizon, evaluation date and limitations. Return unavailable with a reason for unsupported data. |
-| admin session | POST `/admin/login`, `/admin/logout` | Authenticate and invalidate sessions |
-| admin only | POST `/admin/products`, `/admin/sellers`, `/admin/prices`, PATCH `/admin/products/{id}`, `/admin/sellers/{id}` | Create and maintain records, including deactivation |
+| admin only | POST `/admin/prices` | Record a sourced observation for one exact listing |
 | admin only | POST `/admin/prices/import`, DELETE `/admin/prices/{id}` | Validated CSV report with row numbers and reasons, or audited invalidation of erroneous data |
 | account | POST `/auth/register`, `/auth/login`, `/auth/logout` | Session lifecycle with CSRF protection and rate limits |
 | owner | GET/POST `/watchlist`, DELETE `/watchlist/{id}`, POST `/manual-products`, GET/POST `/goals`, PATCH `/goals/{id}` | Private watchlist, manual entries, goals, targets and reconsideration |

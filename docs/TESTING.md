@@ -1,6 +1,24 @@
 # Verification
 
-## Flask, migrations and database integrity
+## Catalogue API and administrator access
+
+Verified on 18 December 2026 with Python 3.11.13, SQLite and a separate PostgreSQL 16 server. The [setup instructions](../README.md#try-it-locally) cover environment selection. With no test server URL, 46 tests passed and 26 PostgreSQL cases skipped. With a dedicated `TEST_POSTGRES_URL`, all 72 tests passed. No retailer access, production credentials or real price history were used.
+
+| Check | Observed result |
+| --- | --- |
+| [Migration lifecycle](../tests/test_migrations.py) | New stores reached `0002_admin_sessions`. An existing product survived upgrade, rollback to the catalogue revision and reapplication. A downgrade to base with catalogue data failed without losing rows or changing the revision. |
+| [Operator access](../tests/test_auth.py) | Interactive provisioning stored a password hash. Tested absent keys, anonymous requests, login failure, CSRF rejection and rotation, secure cookie flags, expiry, deactivation, throttling and retry. Logout and replacement login both rejected the prior cookie. |
+| [Public reads](../tests/test_catalogue.py) | Empty results, pagination, literal wildcards, trimmed filters, accents, inactive records, invalid IDs and exact URL resolution passed. Lookup succeeded with Python network helpers blocked. |
+| [Protected changes](../tests/test_catalogue.py) | Verified authorization on every write, duplicate keys, size limits, invalid fields, seller and variant conflicts, edits and reactivation. An injected variant insert failure rolled back its product. A synthetic observation survived deactivation. |
+| [Live curl walkthrough](API.md#try-the-catalogue) | Ran the documented commands on a temporary loopback Flask server. Verified empty results, 400, 401, 403 and 404. Created a fictional seller, product and listing, verified matching IDs, hid and restored the seller, then signed out. |
+| Preview regressions | 12 Node tests and six Chrome viewport journeys passed without replacing the approved captures. |
+| Dependency and secret checks | pip-audit reported no known vulnerabilities for the pinned requirements. Gitleaks reported no secrets in the scanned Git history. |
+
+Two issues surfaced during verification. The default SQLite and PostgreSQL C-locale lowercase functions left uppercase É unchanged. Non-ASCII filters now use the [documented database-specific conversion](DATABASE.md) with a shared regression test. Error bodies lacked a trailing newline when viewed through consecutive curl calls. Returning JSON through Flask's response formatter separated the responses and kept headers such as Allow and Retry-After.
+
+The curl check used a local development server. Distributed rate limiting, production HTTPS termination, live proxy behavior and public deployment remain unverified.
+
+## Earlier Flask and database verification
 
 Verified on 17 December 2026 using Python 3.11.13 and PostgreSQL 16.15. A second virtual environment installed the development requirements, passed `pip check` and ran the complete suite. See [setup and commands](../README.md#try-it-locally).
 

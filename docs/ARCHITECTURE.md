@@ -6,9 +6,17 @@ The [application factory](../app/__init__.py) builds a Flask application per cal
 
 The [health Blueprint](../app/routes/health.py) handles `GET /api/v1/health`. One read-only query checks connectivity. A connection context manager returns the connection even on exceptions. Database failure produces a short warning without driver diagnostics and HTTP 503. PostgreSQL uses pool pre-ping and five-second connection and pool wait limits. These settings do not impose a total deadline on query execution.
 
-The root redirects to the static preview. Only `docs/preview` is mounted as static content. The sample catalogue, tracking decisions, CSV exercises and SaveCart stay in browser memory and reset on reload. The migrated catalogue can store records through SQLAlchemy. No connected catalogue routes, sign-in, notification delivery or financial service exist.
+The root redirects to the static preview. Only `docs/preview` is mounted as static content. The sample catalogue, tracking decisions, CSV exercises and SaveCart stay in browser memory and reset on reload. The [catalogue routes](../app/routes/catalogue.py) and [administrator routes](../app/routes/admin.py) operate on the migrated database separately. Price entry, connected screens, shopper accounts, notification delivery and financial services are outside this API.
 
 [CI](../.github/workflows/ci.yml) runs the preview, exercises real SQLite and PostgreSQL migrations and queries, audits the pinned Python dependencies and scans Git history for exposed secrets. It has read-only repository permissions and no deployment step.
+
+## Catalogue access
+
+The public API reads active catalogue records and resolves a submitted HTTPS URL against the local listing index. Product detail groups listings by exact variant. An inactive seller hides its listings without affecting another seller or removing observations. Product and seller names are display fields.
+
+The administrator Blueprint guards management routes centrally. Operator provisioning is a separate CLI action. Login rotates the CSRF token, signs a short-lived cookie and records a digest in the database. One administrator can have one current session. Logout deletes only the matching session. Throttle login by direct client address and bound work across the process. A shared limiter and trusted proxy configuration are required before scaling out.
+
+[Validation](../app/validation.py) limits field lengths and rejects unknown or duplicate fields. [Catalogue queries](../app/catalogue.py) bind search values as parameters and eagerly load the variants, listings and sellers for a detail request. Product creation inserts its first variant in the same transaction. Database exceptions roll back the request. The [API reference](API.md) covers public visibility, errors and session handling.
 
 ## Proposed service boundaries
 
@@ -45,7 +53,7 @@ The local preview uses an offline SVG plot. The connected frontend uses Chart.js
 
 ## Catalogue relationships
 
-The [models](../app/models) and [initial migration](../migrations/versions/0001_catalogue.py) implement these relationships. The store has at most one dataset designation. Each observation refers to one listing and one source. An administrator is required when invalidating a measurement. See [database rules](DATABASE.md).
+The [models](../app/models) and [migrations](../migrations/versions) implement these relationships. The store has at most one dataset designation. Each observation refers to one listing and one source. An administrator is required when invalidating a measurement. See [database rules](DATABASE.md).
 
 ```mermaid
 erDiagram
@@ -56,6 +64,7 @@ erDiagram
   SOURCE ||--o{ OBSERVATION : attributes
   LISTING ||--o{ OBSERVATION : records
   ADMINISTRATOR |o--o{ OBSERVATION : invalidates
+  ADMINISTRATOR ||--o| ADMIN_SESSION : authenticates
 ```
 
 ## Proposed account and savings relationships

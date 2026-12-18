@@ -10,7 +10,7 @@ WorthWait is a **smart price history and product analysis platform**. It helps a
 4. Compare the reduction from MRP with the difference from the historical mean. An advertised reduction alone says little about the usual price.
 5. Track a listing or set a target. Optionally open SaveCart for a virtual goal.
 
-The [interactive preview](../README.md) uses fictional products, sellers and prices. Local admin input illustrates how timestamps and sources affect the analysis. All changes reset on reload. There is no external data collection, sign-in, notification delivery or forecast.
+The [interactive preview](../README.md) uses fictional products, sellers and prices. Local admin input illustrates how timestamps and sources affect the analysis. All preview changes reset on reload. The separate [catalogue API](API.md) persists product and seller records through authenticated administrator requests. It has no external data collection, notification delivery or forecast.
 
 ## Evidence and limits
 

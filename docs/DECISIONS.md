@@ -1,6 +1,6 @@
 # Architecture decisions
 
-The browser preview remains self-contained. The Flask application provides static delivery, database readiness and explicit schema migrations. Other service capabilities described below are proposed.
+The browser preview remains self-contained. Flask provides static delivery, database readiness, explicit schema migrations, public catalogue reads and protected management. The [API reference](API.md) distinguishes running routes from proposed services.
 
 | Decision | Reason and consequence | Revisit when |
 | --- | --- | --- |
@@ -20,3 +20,5 @@ The browser preview remains self-contained. The Flask application provides stati
 | 14 · One dataset per database | A singleton dataset row and source foreign key prevent mixed synthetic and real observations. No migration seeds a dataset or approves a source. | Reconsider if isolation must be enforced at the infrastructure level across multiple environments. |
 | 15 · Preserve recorded measurements | Database triggers guard ORM and ordinary bulk SQL writes. Only the first audited invalidation can change a record. Maintaining two dialect implementations requires behavior tests on each engine. | Review and preserve triggers whenever rebuilding the history table. |
 | 16 · Explicit migration boundaries | Application startup and health reads never alter the schema. A guarded downgrade requires an empty catalogue. A failed upgrade should leave the prior schema and revision intact. | Rehearse forward recovery and backups for every data-bearing revision. |
+| 17 · Revocable administrator access | Store one expiring token digest per administrator. Check it alongside the signed session and active identity on each protected request. A second login replaces the first. Logout revokes the matching digest even if someone copied a cookie. | Support independent devices if administrators need simultaneous sessions. |
+| 18 · Catalogue identity | Create the first variant with its product. Assign additional variants and seller listings by ID. Human names can repeat. A seller SKU and an optional canonical URL identify a listing. Keep historical associations stable when editing display fields. | Introduce identity corrections only with an audit trail. |

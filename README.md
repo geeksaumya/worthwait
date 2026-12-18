@@ -32,16 +32,19 @@ In a second terminal, check the HTTP response.
 
 ```sh
 curl -i http://127.0.0.1:5055/api/v1/health
+curl -i 'http://127.0.0.1:5055/api/v1/products?search=mug'
 ```
 
-A successful database query returns HTTP 200 with `{"status":"ok"}`. When the database is unavailable, the endpoint responds with HTTP 503. See [API behavior](docs/API.md). The preview data remains in browser memory. The health check never creates application tables. A migrated database reports `0001_catalogue (head)`. The [database guide](docs/DATABASE.md) covers the schema, upgrade procedure, rollback limits and correction rules.
+A successful database check returns HTTP 200 with `{"status":"ok"}`. When the database is unavailable, the endpoint responds with HTTP 503. Health never creates tables. A migrated database reports `0002_admin_sessions (head)`. A new catalogue returns an empty search result because the preview fixtures stay in browser memory.
+
+Follow the [curl walkthrough](docs/API.md#try-the-catalogue) to provision a local administrator, create a fictional product, link it to a seller and look it up. The [database guide](docs/DATABASE.md) covers migration and recovery.
 
 ### Configuration
 
 - The Flask CLI reads a local `.env` when present. Use [.env.example](.env.example) as a reference. Keep real credentials out of Git. Other entry points must supply the environment.
 - Default `DATABASE_URL=sqlite:///worthwait.db` resolves under `instance/`. PostgreSQL uses psycopg 3. Set `DATABASE_URL` to an existing PostgreSQL database and provide credentials through the environment or a local password file.
 - Only use a dedicated test database for `TEST_POSTGRES_URL`. The PostgreSQL tests skip when unset. Supply a role with permission to create disposable schemas. The suite creates and removes a uniquely named schema for each migration test. For example, with a locally configured test database, run `TEST_POSTGRES_URL=postgresql://localhost/worthwait_test python -m pytest -q -rs`. CI supplies a disposable PostgreSQL 16 service.
-- `WORTHWAIT_ENV=production` requires PostgreSQL, debug disabled and a separate random `SECRET_KEY` of at least 32 characters. The local server is for development only. Do not use it to serve public traffic.
+- Administrator access requires a random `SECRET_KEY` of at least 32 characters even locally. Read-only catalogue requests work without a key. `WORTHWAIT_ENV=production` requires PostgreSQL, debug disabled and a separate key. The local server and per-process login limits are for development only.
 
 ### Explore the preview
 
@@ -67,7 +70,7 @@ Add `--screenshots` to the browser command to regenerate tracked desktop and mob
 
 ## Design and implementation
 
-The current preview uses local HTML, CSS, JavaScript and WebP imagery. Flask provides a database readiness check. SQLAlchemy models and Flask-Migrate revisions support SQLite and PostgreSQL. The preview still uses fixtures. Catalogue APIs, authenticated writes and connected charts are pending. Forecast evaluation uses Pandas, NumPy and scikit-learn only when sufficient permitted data is available. SaveCart is an optional virtual planning feature. Real savings transfers require an approved regulated partner and separate legal, security, provider and owner decisions. WorthWait must never take independent custody.
+The preview uses local HTML, CSS, JavaScript and WebP imagery. The separate Flask API supports catalogue search, stored-link lookup, product details, seller lists and authenticated management. SQLAlchemy and Flask-Migrate support SQLite and PostgreSQL. Price recording, connected charts and analytics APIs are pending. Forecast evaluation uses Pandas, NumPy and scikit-learn only when sufficient permitted data is available. SaveCart is an optional virtual planning feature. Real savings transfers require an approved regulated partner and separate legal, security, provider and owner decisions. WorthWait must never take independent custody.
 
 - [Product overview and savings boundaries](docs/PRODUCT.md)
 - [Architecture and ERD](docs/ARCHITECTURE.md) · [Database and calculation rules](docs/DATABASE.md)

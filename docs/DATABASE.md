@@ -1,6 +1,6 @@
 # Catalogue and price data
 
-[Revision 0001_catalogue](../migrations/versions/0001_catalogue.py) creates eight empty tables. Alembic records the revision separately. [SQLAlchemy models](../app/models) describe the application mapping. The browser preview uses its own synthetic data and cannot write to these tables. See the [relationship diagram](ARCHITECTURE.md#catalogue-relationships).
+[Revision 0001_catalogue](../migrations/versions/0001_catalogue.py) creates eight empty tables. [Revision 0002_admin_sessions](../migrations/versions/0002_admin_sessions.py) adds one session table. Alembic records the revision separately. [SQLAlchemy models](../app/models) describe the application mapping. The browser preview uses its own synthetic data and cannot write to these tables. See the [relationship diagram](ARCHITECTURE.md#catalogue-relationships).
 
 ## Installation and recovery
 
@@ -13,11 +13,13 @@ python -m flask --app app db current
 python -m flask --app app db check
 ```
 
-The current head is `0001_catalogue`. Repeating the upgrade at that revision preserves the rows. A successful metadata check covers differences detected by Alembic. Check triggers separately using the [integrity tests](../tests/test_models.py). Never use `create_all` or manual stamping to install this catalogue. They do not execute the trigger definitions.
+The current head is `0002_admin_sessions`. Upgrading from `0001_catalogue` preserves catalogue rows and administrator identities. Repeating the upgrade at head preserves the rows. A successful metadata check covers differences detected by Alembic. Check triggers separately using the [integrity tests](../tests/test_models.py). Never use `create_all` or manual stamping to install this catalogue. They do not execute the trigger definitions.
 
 SQLite uses generated columns, partial indexes and foreign key enforcement on each application connection. Use SQLite 3.31 or later. PostgreSQL tests exercise version 16. The migration role needs schema, table, index, function and trigger privileges. Run a single migrator before starting application traffic. SQLite reserves the writer before executing migration DDL. PostgreSQL runs the changes in a transaction.
 
-To verify reversibility on a dedicated **empty test store**, run `python -m flask --app app db downgrade base` and then upgrade again. The downgrade checks every domain table while blocking concurrent writes. It refuses a populated store or offline SQL generation. For a store with data, preserve a verified backup and use a compatible forward migration or a tested restore into a separate database. Do not clear records to make a downgrade succeed.
+To verify reversibility on a dedicated **empty test store**, run `python -m flask --app app db downgrade base` and then upgrade again. Reverting only the session revision drops session state and signs all administrators out. Stop applications using that table first. Reverting the catalogue revision checks the original eight tables while blocking concurrent writes. It refuses a populated catalogue or offline SQL generation. For a store with data, preserve a verified backup and use a compatible forward migration or a tested restore into a separate database. Do not clear records to make a downgrade succeed.
+
+Name search treats SQL wildcard characters literally. ASCII queries use the generated lowercase keys. For accented input SQLite uses a connection-local Python lowercase function. PostgreSQL requires the ICU `und-x-icu` collation for non-ASCII filters, including when the database default locale is C. Verify it with `SELECT lower('CAFÉ' COLLATE "und-x-icu")` before deployment. Lowercasing does not remove accents or normalize different Unicode representations. Substring queries can scan the catalogue.
 
 ## Implemented schema
 
@@ -30,6 +32,7 @@ To verify reversibility on a dedicated **empty test store**, run `python -m flas
 | datasets | A single row selects synthetic or real data. The fixed primary key permits only one designation per database. |
 | sources | Dataset FK, source type, evidence reference and reuse status. Only synthetic manual samples can omit the reference. Pending and revoked sources cannot supply new prices. |
 | administrators | Unique normalized username, scrypt password hash, active status and creation time. Membership in this table represents an administrator identity. No credentials are provisioned. |
+| admin_sessions | Administrator FK as primary key, SHA-256 digest of a random login token and UTC expiry. Login replaces the row, logout removes it and reads reject expired sessions. Only one row per administrator can persist. |
 | price_observations | Listing and source FKs, positive integer price in paise, optional nonnegative MRP and shipping in paise, INR, price basis, availability and two UTC timestamps. Invalidation requires administrator, reason and time together. |
 
 ## Writing and correcting history
