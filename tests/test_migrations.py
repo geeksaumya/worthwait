@@ -10,7 +10,7 @@ from app.models import Product
 
 TABLES = {
     "products", "variants", "sellers", "listings", "sources", "datasets",
-    "administrators", "price_observations",
+    "administrators", "price_observations", "admin_sessions",
 }
 
 
@@ -24,7 +24,7 @@ def test_explicit_migration_matches_metadata_and_is_reversible(migration_app):
     assert set(inspector.get_table_names()) == TABLES | {"alembic_version"}
     with db.engine.connect() as connection:
         context = MigrationContext.configure(connection, opts={"compare_type": True})
-        assert context.get_current_revision() == "0001_catalogue"
+        assert context.get_current_revision() == "0002_admin_sessions"
         assert compare_metadata(context, db.metadata) == []
         for table in db.metadata.sorted_tables:
             assert connection.execute(select(table).limit(1)).first() is None
@@ -52,4 +52,16 @@ def test_repeated_upgrade_preserves_data_and_unsafe_downgrade_stops(catalogue, c
     assert set(inspect(db.engine).get_table_names()) == TABLES | {"alembic_version"}
     with db.engine.connect() as connection:
         assert connection.scalar(select(Product.name)) == "Example"
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0001_catalogue"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0002_admin_sessions"
+
+
+def test_session_revision_preserves_an_existing_catalogue(migration_app):
+    upgrade(revision="0001_catalogue")
+    db.session.add(Product(name="Example", category="Home"))
+    db.session.commit()
+    db.session.remove()
+    for migrate in (upgrade, downgrade, upgrade):
+        migrate()
+        with db.engine.connect() as connection:
+            assert connection.scalar(select(Product.name)) == "Example"
+            assert inspect(connection).has_table("admin_sessions") == (migrate is upgrade)

@@ -46,7 +46,7 @@ class Source(db.Model):
 
 
 class Administrator(db.Model):
-    """Admin identity only. No default user or authentication endpoint."""
+    """Operator-provisioned identity. No default account."""
 
     __tablename__ = "administrators"
 
@@ -69,3 +69,15 @@ class Administrator(db.Model):
         if not password.strip():
             raise ValueError("Password must not be empty.")
         self.password_hash = generate_password_hash(password, method="scrypt")
+
+
+class AdminSession(db.Model):
+    """A fresh login replaces the previous session for this administrator."""
+
+    __tablename__ = "admin_sessions"
+
+    admin_id: Mapped[int] = mapped_column(
+        ForeignKey("administrators.id", ondelete="CASCADE"), primary_key=True
+    )
+    token_digest: Mapped[str] = mapped_column(String(64))
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime())

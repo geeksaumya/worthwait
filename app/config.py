@@ -1,6 +1,7 @@
 """Read environment configuration when each application is created."""
 
 import os
+from datetime import timedelta
 
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import ArgumentError
@@ -46,6 +47,11 @@ def settings() -> dict:
     return {
         "SECRET_KEY": secret,
         "DEBUG": False,
+        "MAX_CONTENT_LENGTH": 32 * 1024,
+        "PERMANENT_SESSION_LIFETIME": timedelta(minutes=30),
+        "SESSION_REFRESH_EACH_REQUEST": False,
+        "SESSION_COOKIE_NAME": "worthwait_session",
+        "SESSION_COOKIE_HTTPONLY": True,
         "SESSION_COOKIE_SECURE": production,
         "SESSION_COOKIE_SAMESITE": "Lax",
         "SQLALCHEMY_DATABASE_URI": url,

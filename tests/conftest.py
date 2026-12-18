@@ -83,3 +83,27 @@ def migration_app(connected_app, monkeypatch):
 def catalogue(migration_app):
     upgrade()
     return migration_app
+
+
+@pytest.fixture
+def credentials(catalogue):
+    """Provision an operator exactly as on a new local installation."""
+    from secrets import token_urlsafe
+
+    catalogue.config["SECRET_KEY"] = token_urlsafe(32)
+    password = token_urlsafe(24)
+    result = catalogue.test_cli_runner().invoke(
+        args=["create-admin", "Operator"], input=f"{password}\n{password}\n"
+    )
+    assert result.exit_code == 0, result.output
+    assert password not in result.output
+    return {"username": " OPERATOR ", "password": password}
+
+
+@pytest.fixture
+def signed_in(catalogue, credentials):
+    client = catalogue.test_client()
+    csrf = client.get("/api/v1/admin/csrf").json["csrf_token"]
+    result = client.post("/api/v1/admin/login", json=credentials, headers={"X-CSRF-Token": csrf})
+    assert result.status_code == 200
+    return client, {"X-CSRF-Token": result.json["csrf_token"]}

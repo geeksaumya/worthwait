@@ -2,9 +2,9 @@
 
 from .catalogue import Listing, Product, Seller, Variant
 from .observation import PriceObservation
-from .provenance import Administrator, Dataset, Source
+from .provenance import Administrator, AdminSession, Dataset, Source
 
 __all__ = [
-    "Administrator", "Dataset", "Listing", "PriceObservation", "Product",
+    "Administrator", "AdminSession", "Dataset", "Listing", "PriceObservation", "Product",
     "Seller", "Source", "Variant",
 ]

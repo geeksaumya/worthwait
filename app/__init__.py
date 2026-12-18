@@ -3,11 +3,15 @@
 from pathlib import Path
 
 from flask import Flask, redirect, request, url_for
-from werkzeug.exceptions import HTTPException
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from werkzeug.exceptions import Conflict, HTTPException, ServiceUnavailable
 
 from .config import settings
-from .database import init_database
+from .auth import LoginAttempts, create_admin
+from .database import db, init_database
+from .routes.admin import admin
 from .routes.health import health
+from .validation import InvalidInput
 
 PREVIEW = Path(__file__).resolve().parents[1] / "docs" / "preview"
 
@@ -16,6 +20,9 @@ def create_app() -> Flask:
     app = Flask(__name__, static_folder=PREVIEW, static_url_path="/preview")
     app.config.from_mapping(settings())
     init_database(app)
+    app.extensions["login_attempts"] = LoginAttempts()
+    app.cli.add_command(create_admin)
+    app.register_blueprint(admin, url_prefix="/api/v1/admin")
     app.register_blueprint(health, url_prefix="/api/v1")
 
     @app.get("/")
@@ -27,11 +34,20 @@ def create_app() -> Flask:
         response = error.get_response()
         if request.path.startswith("/api/"):
             # Keep protocol headers such as Allow, but omit exception details.
+            message = error.description if isinstance(error, InvalidInput) else error.name
             response.data = app.json.dumps({
-                "error": {"code": error.name.lower().replace(" ", "_"), "message": error.name}
+                "error": {"code": error.name.lower().replace(" ", "_"), "message": message}
             })
             response.content_type = "application/json"
         return response
+
+    @app.errorhandler(SQLAlchemyError)
+    def database_error(error):
+        db.session.rollback()
+        if isinstance(error, IntegrityError):
+            return http_error(Conflict())
+        app.logger.error("Database operation failed")
+        return http_error(ServiceUnavailable())
 
     @app.after_request
     def response_headers(response):
