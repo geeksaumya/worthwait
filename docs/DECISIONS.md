@@ -1,6 +1,6 @@
 # Architecture decisions
 
-The browser preview remains self-contained. Flask provides static delivery, database readiness, explicit schema migrations, public catalogue reads and protected management. The [API reference](API.md) distinguishes running routes from proposed services.
+The browser preview remains self-contained. Flask provides static delivery, database readiness, explicit schema migrations, public catalogue and history reads, protected management and audited manual price recording. The [API reference](API.md) distinguishes running routes from proposed services.
 
 | Decision | Reason and consequence | Revisit when |
 | --- | --- | --- |
@@ -22,3 +22,5 @@ The browser preview remains self-contained. Flask provides static delivery, data
 | 16 · Explicit migration boundaries | Application startup and health reads never alter the schema. A guarded downgrade requires an empty catalogue. A failed upgrade should leave the prior schema and revision intact. | Rehearse forward recovery and backups for every data-bearing revision. |
 | 17 · Revocable administrator access | Store one expiring token digest per administrator. Check it alongside the signed session and active identity on each protected request. A second login replaces the first. Logout revokes the matching digest even if someone copied a cookie. | Support independent devices if administrators need simultaneous sessions. |
 | 18 · Catalogue identity | Create the first variant with its product. Assign additional variants and seller listings by ID. Human names can repeat. A seller SKU and an optional canonical URL identify a listing. Keep historical associations stable when editing display fields. | Introduce identity corrections only with an audit trail. |
+| 19 · Preserve observation authorship | An optional one-to-one recorder row connects a new observation to the authenticated operator in the same transaction. The existing guarded measurement table and unknown historical actors remain untouched. | Revisit actor types before adding automated collection. |
+| 20 · One public series at a time | Require unambiguous active listing identity and one shipping basis. Use a recording cutoff to keep later backfills out of an ongoing read. Always suppress invalidated measurements and withdrawn sources. | Revisit consistency across requests if immutable exports become necessary. |

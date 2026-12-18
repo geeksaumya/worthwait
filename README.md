@@ -35,9 +35,9 @@ curl -i http://127.0.0.1:5055/api/v1/health
 curl -i 'http://127.0.0.1:5055/api/v1/products?search=mug'
 ```
 
-A successful database check returns HTTP 200 with `{"status":"ok"}`. When the database is unavailable, the endpoint responds with HTTP 503. Health never creates tables. A migrated database reports `0002_admin_sessions (head)`. A new catalogue returns an empty search result because the preview fixtures stay in browser memory.
+A successful database check returns HTTP 200 with `{"status":"ok"}`. When the database is unavailable, the endpoint responds with HTTP 503. Health never creates tables. A migrated database reports `0003_observation_recorders (head)`. A new catalogue returns an empty search result because the preview fixtures stay in browser memory.
 
-Follow the [curl walkthrough](docs/API.md#try-the-catalogue) to provision a local administrator, create a fictional product, link it to a seller and look it up. The [database guide](docs/DATABASE.md) covers migration and recovery.
+Follow the [curl walkthrough](docs/API.md#try-the-catalogue) to provision a local administrator, register a fictional manual source, link a product to a seller, record prices and verify an audited correction. Read the [price history contract](docs/API.md#price-observations) for date, seller and shipping filters. The [database guide](docs/DATABASE.md) covers migration and recovery.
 
 ### Configuration
 
@@ -70,7 +70,7 @@ Add `--screenshots` to the browser command to regenerate tracked desktop and mob
 
 ## Design and implementation
 
-The preview uses local HTML, CSS, JavaScript and WebP imagery. The separate Flask API supports catalogue search, stored-link lookup, product details, seller lists and authenticated management. SQLAlchemy and Flask-Migrate support SQLite and PostgreSQL. Price recording, connected charts and analytics APIs are pending. Forecast evaluation uses Pandas, NumPy and scikit-learn only when sufficient permitted data is available. SaveCart is an optional virtual planning feature. Real savings transfers require an approved regulated partner and separate legal, security, provider and owner decisions. WorthWait must never take independent custody.
+The preview uses local HTML, CSS, JavaScript and WebP imagery. The separate Flask API supports catalogue search, stored-link lookup, product details, seller lists and authenticated management. SQLAlchemy and Flask-Migrate support SQLite and PostgreSQL. Administrators can enter fictional manual observations and invalidate errors with a reason. Public history shows dated prices for one listing and basis at a time. Real data ingestion, CSV persistence, connected charts and analytics APIs are pending. Forecast evaluation uses Pandas, NumPy and scikit-learn only when sufficient permitted data is available. SaveCart is an optional virtual planning feature. Real savings transfers require an approved regulated partner and separate legal, security, provider and owner decisions. WorthWait must never take independent custody.
 
 - [Product overview and savings boundaries](docs/PRODUCT.md)
 - [Architecture and ERD](docs/ARCHITECTURE.md) · [Database and calculation rules](docs/DATABASE.md)

@@ -42,6 +42,61 @@ Send UTF-8 JSON objects up to 32 KiB. Duplicate and unknown fields are invalid. 
 
 A rejected request returns an error object such as `{"error":{"code":"bad_request","message":"Duplicate JSON field."}}`. Invalid input returns 400, absent authentication or incorrect credentials 401, denied access or invalid CSRF 403, missing records 404, unsupported methods 405, uniqueness conflicts 409, oversized JSON 413 and throttled login 429. Unexpected server failures return a generic 500. Missing session configuration or a failed database operation can return 503.
 
+## Price observations
+
+All price routes use the `/api/v1` prefix. They serve **fictional manual data only**. The [source register](SOURCE_REGISTER.md) records the scope. A fresh database contains no observations. The CLI command `python -m flask --app app init-demo-source demo-manual` explicitly designates a dedicated store as synthetic and registers a public source label. Use only fictional data in that store. Repeating the command leaves an existing approved manual source intact. It cannot convert a real store or reinstate a withdrawn source.
+
+| Method and path | Access | Result |
+| --- | --- | --- |
+| POST `/admin/prices` | Administrator and CSRF | 201 with the committed observation, its ID and resolved product, variant, listing and seller IDs |
+| GET `/products/{id}/prices` | Public | 200 with one ordered series and its recording cutoff |
+| GET `/admin/prices/{id}` | Administrator | 200 with recorder ID and any private correction evidence |
+| DELETE `/admin/prices/{id}` | Administrator and CSRF | 200 with the invalidated original. Send `{"reason":"Transposed digits"}`. The measurement remains stored. |
+
+### Recording
+
+Example request for a fictional listing, assuming listing 4 and an approved demo source already exist.
+
+```json
+{
+  "listing_id": 4, "source_reference": "demo-manual",
+  "price": 319.05, "mrp": 450, "shipping_paise": 0,
+  "currency": "INR", "price_basis": "excluding_shipping",
+  "availability": "in_stock", "observed_at": "2025-01-01T15:30:00+05:30"
+}
+```
+
+- Supply `listing_id` or an unambiguous `product_id` and `seller_id`. An optional `variant_id` can narrow the match. All supplied identities must agree and be active. Specify exactly one `source_reference` or `source_id`. The CLI accepts a 1–100 character public label starting with an ASCII letter or digit, followed by letters, digits, dots, underscores or hyphens. Omit personal data, credentials and URLs.
+- Require `currency` set to `INR` and a positive price. MRP and shipping may be null or nonnegative. Zero shipping means known zero. For each amount choose a numeric or plain decimal rupee field (`price`, `mrp`, `shipping`) with up to two fractional digits, or its integer `_paise` field. Maximum 9223372036854775807 paise. Responses preserve exact decimal numbers for price and MRP plus integer paise. Use a decimal-aware parser for large amounts.
+- `price_basis` defaults to `excluding_shipping`. Use `including_shipping` only for an already inclusive price. No shipping is added automatically. `availability` accepts `in_stock`, `out_of_stock` or the default `unknown`.
+- Supply an ISO timestamp including seconds and `Z` or a signed offset. Use up to six fractional digits. Future observations are invalid. The server supplies the recording time, source method, synthetic designation and operator identity.
+- One listing, currency, basis and UTC observation instant can have one active record. An identical retry returns 409 `duplicate_observation`. Changed details in that slot return 409 `observation_conflict`. Neither overwrites data. Missing identities return 404, ambiguous matches or malformed fields 400, and unavailable source permissions 403.
+- To correct an error, invalidate the original with a nonblank reason up to 500 characters. A second invalidation returns 409. Submit the replacement separately. Until it succeeds the old point remains excluded. Earlier rows with no recorder attribution have a null `recorded_by_id`.
+
+### Reading a series
+
+GET `/api/v1/products/12/prices?listing_id=4&from=2025-01-01&to=2025-01-31` selects the January observations for a single listing. Use `seller_id` and optionally `variant_id` to select by seller. Multiple matching listings return 400. A product with no active listings returns an empty series when no selector was supplied. A missing product or explicit nonmatching selector returns 404.
+
+Dates include the entire UTC day. Offset timestamps use inclusive instant bounds. Encode a plus sign in a query string as `%2B`. The default `basis` is `excluding_shipping`. Page numbers start at 1 and stop at 100000. The default `per_page` is 365, maximum 1000. Results are oldest first. Reuse the returned `as_of` on consecutive pages to exclude later recording timestamps. This cutoff does not freeze concurrent edits. Invalidation and source withdrawal always hide affected records. Restart pagination after a correction.
+
+Example response for one fictional observation.
+
+```json
+{
+  "product_id": 12, "variant_id": 2, "seller_id": 3, "listing_id": 4,
+  "currency": "INR", "basis": "excluding_shipping", "synthetic": true,
+  "as_of": "2025-02-01T11:00:00Z", "page": 1, "per_page": 365, "total": 1,
+  "observations": [
+    {
+      "id": 7, "observed_at": "2025-01-01T10:00:00Z", "created_at": "2025-01-01T10:01:00Z",
+      "price": 319.05, "price_paise": 31905, "mrp": 450.00, "mrp_paise": 45000,
+      "shipping_paise": 0, "availability": "in_stock",
+      "source_type": "manual", "source_reference": "demo-manual"
+    }
+  ]
+}
+```
+
 ## Try the catalogue
 
 Use a fresh **disposable local store** in a terminal with the [virtual environment](../README.md#try-it-locally) active. These examples use Bash, curl and jq. Use a unique temporary password of 15–256 characters at the hidden prompts. The server has no default credentials.
@@ -51,6 +106,7 @@ export WORTHWAIT_ENV=development
 export DATABASE_URL="sqlite:///$(mktemp -d)/demo.db"
 export SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
 python -m flask --app app db upgrade
+python -m flask --app app init-demo-source demo-manual
 python -m flask --app app create-admin operator
 python -m flask --app app run --host 127.0.0.1 --port 5056 --no-debugger --no-reload
 ```
@@ -89,7 +145,8 @@ Sign in, create fictional records, then verify the detail, link and deactivation
   variant=$(echo "$product" | jq -er '.variants[0].id')
   listing=$(jq -nc --argjson seller "$seller" \
     '{seller_id:$seller,seller_sku:"M350",canonical_url:"https://shop.example/mug"}')
-  manage POST "variants/$variant/listings" "$listing"
+  saved_listing=$(manage POST "variants/$variant/listings" "$listing")
+  echo "$saved_listing"
   curl -fsS "$base/products?search=%20MUG%20&category=home"
   curl -fsS "$base/products/$id"
   curl -fsS -H 'Content-Type: application/json' \
@@ -97,11 +154,27 @@ Sign in, create fictional records, then verify the detail, link and deactivation
   manage PATCH "sellers/$seller" '{"is_active":false}'
   curl -fsS "$base/sellers"
   manage PATCH "sellers/$seller" '{"is_active":true}'
+  # Backfill an earlier fictional observation and verify chronological results.
+  offer=$(echo "$saved_listing" | jq -er .id)
+  sample=$(jq -nc --argjson listing "$offer" \
+    '{listing_id:$listing,price_paise:30000,currency:"INR",source_reference:"demo-manual",
+      observed_at:"2025-01-08T10:00:00Z",availability:"in_stock"}')
+  latest=$(manage POST prices "$sample" | jq -er .id)
+  prior=$(echo "$sample" | jq -c '.price_paise=31905 | .observed_at="2025-01-01T15:30:00+05:30"')
+  manage POST prices "$prior"
+  series="$base/products/$id/prices?listing_id=$offer&from=2025-01-01&to=2025-01-31"
+  curl -fsS "$series"
+  # A repeated observation returns 409 and leaves both measurements intact.
+  curl -i -b "$jar" -H "X-CSRF-Token: $csrf" -H 'Content-Type: application/json' \
+    --data "$sample" "$base/admin/prices"
+  manage DELETE "prices/$latest" '{"reason":"Incorrect demo entry"}'
+  curl -fsS "$series"
+  curl -fsS -b "$jar" "$base/admin/prices/$latest"
   manage POST logout ''
 )
 ```
 
-Expect the same seller, product, variant and listing IDs in the detail and the resolution result. The empty seller list after deactivation shows the effect of changing visibility. Stop the local server after testing and discard the temporary database securely.
+Expect the same seller, product, variant and listing IDs in the detail and the resolution result. The empty seller list after deactivation shows the effect of changing visibility. History should show ₹319.05 before ₹300.00. The duplicate is rejected. Invalidation hides ₹300.00 while its original value and reason remain in the authenticated result. Stop the local server after testing and discard the temporary database securely.
 
 The cookie is HttpOnly and SameSite=Lax. Production sets Secure and requires HTTPS. Sessions expire after 30 minutes. A new login replaces the previous session for the same operator. A process accepts up to five login attempts per direct client address and 60 total per rolling minute. Forwarded address headers are ignored. These counters reset on restart. Shared throttling and verified proxy settings are required before public hosting.
 
@@ -111,11 +184,10 @@ The following operations are pending. Prefix paths with `/api/v1`. Use JSON exce
 
 | Authorization | Methods and paths | Purpose |
 | --- | --- | --- |
-| public | GET `/products/{id}/prices`, `/products/{id}/analytics`, `/products/{id}/discount-analysis` | Filter by listing or unambiguous seller and variant. Include coverage, observation times, source, shipping and currency. |
+| public | GET `/products/{id}/analytics`, `/products/{id}/discount-analysis` | Filter by listing or unambiguous seller and variant. Include coverage, observation times, source, shipping and currency. |
 | public | GET `/products/{id}/sellers?variant_id=2` | Latest comparable observations per listing, each with its own timestamp, provenance, stock and price basis |
 | public | GET `/products/{id}/prediction?listing_id=4` | Conditional estimate with horizon, evaluation date and limitations. Return unavailable with a reason for unsupported data. |
-| admin only | POST `/admin/prices` | Record a sourced observation for one exact listing |
-| admin only | POST `/admin/prices/import`, DELETE `/admin/prices/{id}` | Validated CSV report with row numbers and reasons, or audited invalidation of erroneous data |
+| admin only | POST `/admin/prices/import` | Validated CSV report with row numbers and reasons |
 | account | POST `/auth/register`, `/auth/login`, `/auth/logout` | Session lifecycle with CSRF protection and rate limits |
 | owner | GET/POST `/watchlist`, DELETE `/watchlist/{id}`, POST `/manual-products`, GET/POST `/goals`, PATCH `/goals/{id}` | Private watchlist, manual entries, goals, targets and reconsideration |
 | owner | GET `/budget`, POST `/budget/adjustments`, GET `/ledger?goal_id=12` | Virtual spending plan and product-specific event history |
@@ -123,28 +195,11 @@ The following operations are pending. Prefix paths with `/api/v1`. Use JSON exce
 | owner | GET/PATCH `/alert-preferences/{watch_id}` | Explicit opt-in, threshold, channel and quiet hours |
 | owner | GET `/account/export`, DELETE `/account` | Authenticated export and policy-bound deletion |
 
-## Product analysis
+## Proposed product analysis
 
-A detail request returns identity, category, brand, description, permitted image, variants and listings. Select a single listing for charts, analytics and discount analysis. Reject ambiguous requests with 400. Accept inclusive UTC `from` and `to` filters and share a snapshot cutoff across the three reads. A known listing with no samples returns an empty array and null statistics. An unknown product returns 404.
+Share the listing, basis, window and recording cutoff between price history, analytics and discount analysis. The analytics and discount routes are pending. For a fictional window of ₹319 and ₹300 the expected count is 2, current and minimum ₹300, maximum ₹319, mean ₹309.50, change −₹19 (−5.96%) and relative volatility 3.07%. Against ₹450 MRP the latest reading is 33.33% lower. Withhold the historical verdict below five observations. See [calculation rules](DATABASE.md).
 
-Example synthetic history for GET `/api/v1/products/12/prices?listing_id=4&from=2026-11-29T00:00:00Z`.
-
-```json
-{
-  "product_id":12, "variant_id":2, "seller_id":3, "listing_id":4,
-  "currency":"INR", "basis":"excluding_shipping", "synthetic":true,
-  "observations":[
-    {"observed_at":"2026-11-29T10:00:00Z","price":319.00,"mrp":450,"availability":"in_stock","source_type":"manual","source_reference":"demo-5"},
-    {"observed_at":"2026-12-06T10:00:00Z","price":300.00,"mrp":450,"availability":"in_stock","source_type":"manual","source_reference":"demo-6"}
-  ]
-}
-```
-
-For this window the analytics response reports count 2, current and minimum ₹300, maximum ₹319, mean ₹309.50, change −₹19 (−5.96%) and relative volatility 3.07%. Include coverage timestamps, freshness, source and units. Discount analysis returns 33.33% off the sample MRP and an insufficient-history status. Use [the same definitions](DATABASE.md) in HTML and JSON.
-
-## Observation writes
-
-POST `/admin/prices` takes a listing ID, observed instant with offset, price, optional MRP, currency, availability and source reference. Derive actor, source method and creation time server-side. Refuse invalid, conflicting, future or unauthorized observations. DELETE invalidates with an audit reason.
+## Proposed CSV import
 
 POST `/admin/prices/import` accepts a bounded CSV with header `product_name,seller_name,price,mrp,currency,availability,observed_at`. Match exactly one existing listing. Validate every row using the manual rules. Return counts and row-level reasons. Preview first, confirm the reviewed file digest and revalidate inside a transaction. If any row is invalid, write zero. Skip reported exact duplicates. Return inserted, rejected and skipped counts. Keep demo imports isolated.
 

@@ -6,7 +6,7 @@ The [application factory](../app/__init__.py) builds a Flask application per cal
 
 The [health Blueprint](../app/routes/health.py) handles `GET /api/v1/health`. One read-only query checks connectivity. A connection context manager returns the connection even on exceptions. Database failure produces a short warning without driver diagnostics and HTTP 503. PostgreSQL uses pool pre-ping and five-second connection and pool wait limits. These settings do not impose a total deadline on query execution.
 
-The root redirects to the static preview. Only `docs/preview` is mounted as static content. The sample catalogue, tracking decisions, CSV exercises and SaveCart stay in browser memory and reset on reload. The [catalogue routes](../app/routes/catalogue.py) and [administrator routes](../app/routes/admin.py) operate on the migrated database separately. Price entry, connected screens, shopper accounts, notification delivery and financial services are outside this API.
+The root redirects to the static preview. Only `docs/preview` is mounted as static content. The sample catalogue, tracking decisions, CSV exercises and SaveCart stay in browser memory and reset on reload. The [catalogue routes](../app/routes/catalogue.py) and [administrator routes](../app/routes/admin.py) operate on the migrated database separately. The [price service](../app/prices.py) supports manual demo entry, filtered history and audited invalidation. Connected screens, shopper accounts, notification delivery and financial services are outside this API.
 
 [CI](../.github/workflows/ci.yml) runs the preview, exercises real SQLite and PostgreSQL migrations and queries, audits the pinned Python dependencies and scans Git history for exposed secrets. It has read-only repository permissions and no deployment step.
 
@@ -17,6 +17,14 @@ The public API reads active catalogue records and resolves a submitted HTTPS URL
 The administrator Blueprint guards management routes centrally. Operator provisioning is a separate CLI action. Login rotates the CSRF token, signs a short-lived cookie and records a digest in the database. One administrator can have one current session. Logout deletes only the matching session. Throttle login by direct client address and bound work across the process. A shared limiter and trusted proxy configuration are required before scaling out.
 
 [Validation](../app/validation.py) limits field lengths and rejects unknown or duplicate fields. [Catalogue queries](../app/catalogue.py) bind search values as parameters and eagerly load the variants, listings and sellers for a detail request. Product creation inserts its first variant in the same transaction. Database exceptions roll back the request. The [API reference](API.md) covers public visibility, errors and session handling.
+
+## Price observations
+
+The [operator command](../app/demo_source.py) configures a fictional manual source in a dedicated synthetic store. The [price validator](../app/price_input.py) converts exact amounts into paise and normalizes timestamps to UTC. The response serializes rupee amounts as decimal JSON numbers.
+
+One series identifies a listing, currency and shipping basis. Resolve active catalogue relationships before accepting a price or choosing a series. Require a single match. Restrict reads to current, approved synthetic manual observations. Filter by observation time and apply a separate recording cutoff to omit later backfills. Corrections and source withdrawal always take precedence over a cutoff.
+
+Write the measurement and recording administrator in one transaction. Separate recorder attribution lets older observations keep an unknown author. A correction records the invalidating administrator, UTC time and reason on the original. A subsequent submission can reuse the vacated measurement slot. Only administrator requests can see operator IDs and correction notes.
 
 ## Proposed service boundaries
 
@@ -65,6 +73,8 @@ erDiagram
   LISTING ||--o{ OBSERVATION : records
   ADMINISTRATOR |o--o{ OBSERVATION : invalidates
   ADMINISTRATOR ||--o| ADMIN_SESSION : authenticates
+  ADMINISTRATOR ||--o{ OBSERVATION_RECORDER : records
+  OBSERVATION ||--o| OBSERVATION_RECORDER : credits
 ```
 
 ## Proposed account and savings relationships

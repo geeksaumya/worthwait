@@ -1,6 +1,23 @@
 # Verification
 
-## Catalogue API and administrator access
+## Manual observations and public price history
+
+Verified on 18 December 2026. A clean Python 3.11 environment installed the pinned development requirements and passed `pip check`. Running `python -m pytest -q` locally passed 58 tests and explicitly skipped 38 PostgreSQL cases. With a separate `TEST_POSTGRES_URL`, all 96 tests passed on SQLite and PostgreSQL 16. The [price API tests](../tests/test_prices.py) use isolated stores and fictional data.
+
+| Check | Evidence |
+| --- | --- |
+| Migrations and audit | An existing measurement survived upgrade to `0003_observation_recorders`, downgrade and reapplication without invented attribution. Populated recorder downgrade, direct update and deletion were rejected. |
+| Amounts and timestamps | Verified exact JSON decimal and integer representations up to the signed 64-bit paise limit. Checked UTC offsets, fractional seconds, inclusive day boundaries, invalid calendar dates, missing offsets and future measurements. |
+| Visibility | Tested seller, variant and shipping separation, ambiguous matches, deactivation, missing references, pending and revoked sources, disabled real sources, CSRF and anonymous access. No recorder identity or correction reason appeared in public results. |
+| Ordering | Submitted records out of order. Checked ascending history, an empty interval and a late backfill excluded by the prior page's recording cutoff. |
+| Competing writes | Two concurrent requests for different prices in one slot produced one 201 and one 409. Retrying an equivalent UTC instant and amount produced a duplicate response. A forced failure inserting the recorder rolled back the measurement. |
+| Corrections | Invalidated a price, rejected repeated invalidation and recorded a replacement. The retained original remained visible to the operator. A prior cutoff could not reveal it publicly. |
+| [Live curl walkthrough](API.md#try-the-catalogue) | On a temporary loopback server, inserted ₹300.00 before ₹319.05 and received the earlier ₹319.05 first. Confirmed 409 on retry, one point after invalidation, retained audit evidence and logout. |
+| Regression and dependency checks | 12 Node tests and all six Chrome widths passed. The dependency audit and Git history scan reported no findings. |
+
+The cutoff filters by recording time. Visibility changes can still change a later page. These checks cover fictional manual observations. No real feed, persistent CSV importer, analytical endpoint or connected chart was exercised.
+
+## Earlier catalogue API and administrator access checks
 
 Verified on 18 December 2026 with Python 3.11.13, SQLite and a separate PostgreSQL 16 server. The [setup instructions](../README.md#try-it-locally) cover environment selection. With no test server URL, 46 tests passed and 26 PostgreSQL cases skipped. With a dedicated `TEST_POSTGRES_URL`, all 72 tests passed. No retailer access, production credentials or real price history were used.
 
