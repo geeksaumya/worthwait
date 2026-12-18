@@ -2,6 +2,7 @@
 
 import json
 import re
+from decimal import Decimal, InvalidOperation
 from urllib.parse import urlsplit
 
 from flask import request
@@ -27,8 +28,9 @@ def body(*allowed: str) -> dict:
     if not request.is_json:
         raise InvalidInput("Expected a JSON body.")
     try:
-        data = json.loads(request.get_data().decode("utf-8"), object_pairs_hook=_unique_fields)
-    except (ValueError, RecursionError):
+        data = json.loads(request.get_data().decode("utf-8"), object_pairs_hook=_unique_fields,
+                          parse_float=Decimal)
+    except (ValueError, RecursionError, InvalidOperation):
         raise InvalidInput("Malformed JSON.") from None
     if not isinstance(data, dict) or not data or data.keys() - set(allowed):
         raise InvalidInput("Expected a nonempty object containing only supported fields.")

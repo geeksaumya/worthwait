@@ -2,8 +2,9 @@
 
 from flask import Blueprint, request
 
-from app import catalogue
+from app import catalogue, prices
 from app.database import db
+from app.routes import price_json
 from app.validation import InvalidInput, body, path_id, text, url
 
 public = Blueprint("catalogue", __name__)
@@ -24,6 +25,8 @@ def validate_query():
     allowed = {
         "catalogue.products": {"page", "per_page", "search", "category"},
         "catalogue.sellers": {"page", "per_page"},
+        "catalogue.history": {"listing_id", "seller_id", "variant_id", "basis", "from", "to",
+                              "as_of", "page", "per_page"},
     }.get(request.endpoint, set())
     if any(key not in allowed or len(values) != 1 for key, values in request.args.lists()):
         raise InvalidInput("Unknown or repeated query parameter.")
@@ -60,3 +63,14 @@ def resolve():
 @public.get("/sellers")
 def sellers():
     return collection(catalogue.sellers(), catalogue.seller_data)
+
+
+@public.get("/products/<product_id>/prices")
+def history(product_id):
+    selectors = {key: path_id(request.args[key]) for key in
+                 ("listing_id", "seller_id", "variant_id") if key in request.args}
+    result = prices.history(
+        path_id(product_id), selectors, request.args,
+        page_number("page", 1, 100000), page_number("per_page", 365, 1000),
+    )
+    return price_json(result)

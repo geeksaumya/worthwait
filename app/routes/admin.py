@@ -1,10 +1,11 @@
 """Same-origin administrator endpoints."""
 
-from flask import Blueprint, request
+from flask import Blueprint, g, request
 
-from app import auth, catalogue
+from app import auth, catalogue, prices
 from app.database import db
 from app.models import Listing, Product, Seller, Variant
+from app.routes import price_json
 from app.validation import (
     PRODUCT_FIELDS, SELLER_FIELDS, InvalidInput, body, catalogue_fields,
     identifier, path_id, text, url, variant_fields,
@@ -88,3 +89,22 @@ def create_listing(variant_id):
     )
     catalogue.save(listing)
     return catalogue.listing_data(listing), 201
+
+
+@admin.post("/prices")
+def create_price():
+    data = body(
+        "listing_id", "product_id", "seller_id", "variant_id", "source_id", "source_reference",
+        "price", "price_paise", "mrp", "mrp_paise", "shipping", "shipping_paise", "currency",
+        "price_basis", "availability", "observed_at",
+    )
+    return price_json(prices.record(data, g.admin), 201)
+
+
+@admin.route("/prices/<observation_id>", methods=["GET", "DELETE"])
+def price(observation_id):
+    identity = path_id(observation_id)
+    if request.method == "DELETE":
+        reason = body("reason").get("reason")
+        return price_json(prices.audit(identity, actor=g.admin, reason=reason))
+    return price_json(prices.audit(identity))
