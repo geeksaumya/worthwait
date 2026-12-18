@@ -14,6 +14,8 @@ def _configure_sqlite(connection, _record):
     connection.execute("PRAGMA foreign_keys=ON")
     # Fire DELETE guards on the implicit deletes made by INSERT OR REPLACE.
     connection.execute("PRAGMA recursive_triggers=ON")
+    # SQLite's built-in lower() only maps ASCII. Keep generated keys untouched.
+    connection.create_function("ww_lower", 1, str.lower, deterministic=True)
 
 
 def init_database(app: Flask) -> None:

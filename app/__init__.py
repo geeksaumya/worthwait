@@ -6,10 +6,11 @@ from flask import Flask, redirect, request, url_for
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from werkzeug.exceptions import Conflict, HTTPException, ServiceUnavailable
 
-from .config import settings
 from .auth import LoginAttempts, create_admin
+from .config import settings
 from .database import db, init_database
 from .routes.admin import admin
+from .routes.catalogue import public
 from .routes.health import health
 from .validation import InvalidInput
 
@@ -23,6 +24,7 @@ def create_app() -> Flask:
     app.extensions["login_attempts"] = LoginAttempts()
     app.cli.add_command(create_admin)
     app.register_blueprint(admin, url_prefix="/api/v1/admin")
+    app.register_blueprint(public, url_prefix="/api/v1")
     app.register_blueprint(health, url_prefix="/api/v1")
 
     @app.get("/")

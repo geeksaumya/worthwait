@@ -20,6 +20,7 @@ def test_admin_routes_require_a_key(app):
         result = app.test_client().get(ADMIN + "/csrf")
         assert result.status_code == 503
         assert not result.headers.get("Set-Cookie")
+        assert app.test_client().post(ADMIN + "/products").status_code == 401
 
 
 def test_operator_provisioning(catalogue, credentials):

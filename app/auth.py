@@ -74,11 +74,12 @@ def check_access():
     """Protect the entire admin blueprint, including future management routes."""
     if request.method == "OPTIONS":
         return
+    protected = request.endpoint not in {"admin.csrf", "admin.login"}
+    if protected and ("admin_id" not in session or "token" not in session):
+        abort(401)
     if len(current_app.secret_key or "") < 32:
         abort(503)
-    if request.endpoint not in {"admin.csrf", "admin.login"}:
-        if "admin_id" not in session or "token" not in session:
-            abort(401)
+    if protected:
         digest = sha256(session["token"].encode()).hexdigest()
         admin = db.session.scalar(
             select(Administrator).join(AdminSession).where(

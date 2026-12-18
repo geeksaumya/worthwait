@@ -1,6 +1,7 @@
 """Keep tests independent of a developer's database and environment."""
 
 import os
+from secrets import token_urlsafe
 from uuid import uuid4
 
 import pytest
@@ -88,8 +89,6 @@ def catalogue(migration_app):
 @pytest.fixture
 def credentials(catalogue):
     """Provision an operator exactly as on a new local installation."""
-    from secrets import token_urlsafe
-
     catalogue.config["SECRET_KEY"] = token_urlsafe(32)
     password = token_urlsafe(24)
     result = catalogue.test_cli_runner().invoke(

@@ -67,3 +67,49 @@ def url(value) -> str:
     except ValueError:
         raise InvalidInput("Expected an HTTPS URL with a domain and no credentials or fragment.") from None
     return value
+
+
+def path_id(value: str) -> int:
+    if not re.fullmatch(r"[0-9]{1,10}", value):
+        raise InvalidInput("Expected a positive 32-bit ID.")
+    return identifier(int(value))
+
+
+PRODUCT_FIELDS = ("name", "category", "brand", "description", "image_url")
+SELLER_FIELDS = ("name", "website_url")
+
+
+def catalogue_fields(data: dict, *, product: bool, create: bool) -> dict:
+    values = {}
+    if create or "name" in data:
+        values["name"] = text(data.get("name"), 200 if product else 180)
+    if product and (create or "category" in data):
+        values["category"] = text(data.get("category"), 120)
+    for key, maximum in (("brand", 120), ("description", 4000)):
+        if key in data:
+            values[key] = None if data[key] is None else text(data[key], maximum)
+    for key in ("image_url", "website_url"):
+        if key in data:
+            values[key] = None if data[key] is None else url(data[key])
+    if "is_active" in data:
+        if type(data["is_active"]) is not bool:
+            raise InvalidInput("Expected a boolean for is_active.")
+        values["is_active"] = data["is_active"]
+    return values
+
+
+def variant_fields(data: dict, *, first=False) -> dict:
+    key = text(data.get("variant_key", "default" if first else None), 160)
+    attributes = data.get("attributes", {})
+    if not isinstance(attributes, dict) or len(attributes) > 16:
+        raise InvalidInput("Expected a map of at most 16 attributes.")
+    clean = {}
+    for name, value in attributes.items():
+        name = text(name, 64)
+        if name in clean:
+            raise InvalidInput("Duplicate attribute.")
+        if type(value) is int and abs(value) <= 2_147_483_647:
+            clean[name] = value
+        else:
+            clean[name] = text(value, 160)
+    return {"variant_key": key, "attributes": clean}
