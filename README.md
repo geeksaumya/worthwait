@@ -72,6 +72,7 @@ Add `--screenshots` to the browser command to regenerate tracked desktop and mob
 
 The preview uses local HTML, CSS, JavaScript and WebP imagery. The separate Flask API supports catalogue search, stored-link lookup, product details, seller lists and authenticated management. SQLAlchemy and Flask-Migrate support SQLite and PostgreSQL. Administrators can enter fictional manual observations and invalidate errors with a reason. Public history shows dated prices for one listing and basis at a time. The [analysis API](docs/API.md#price-analysis-and-seller-comparison) reports price statistics, separates MRP discounts from historical context and shows dated seller snapshots for one variant. Real data ingestion, CSV persistence and connected charts are pending. Forecast evaluation uses Pandas, NumPy and scikit-learn only when sufficient permitted data is available. SaveCart is an optional virtual planning feature. Real savings transfers require an approved regulated partner and separate legal, security, provider and owner decisions. WorthWait must never take independent custody.
 
+- [Production roadmap](PRODUCTION_ROADMAP.md) · [Manual actions checklist](MANUAL_ACTIONS.md) · [Changelog](CHANGELOG.md)
 - [Product overview and savings boundaries](docs/PRODUCT.md)
 - [Architecture and ERD](docs/ARCHITECTURE.md) · [Database and calculation rules](docs/DATABASE.md)
 - [API and proposed contracts](docs/API.md) and [decision record](docs/DECISIONS.md)
