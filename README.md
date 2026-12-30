@@ -77,4 +77,4 @@ The preview uses local HTML, CSS, JavaScript and WebP imagery. The separate Flas
 - [API and proposed contracts](docs/API.md) and [decision record](docs/DECISIONS.md)
 - [Synthetic data and source permissions](docs/SOURCE_REGISTER.md)
 
-This is an AI-assisted project developed with OpenAI Codex. Samples are fictional and product imagery is AI-generated for this preview. No third-party product feeds or images are bundled. No general redistribution license has been selected.
+This is an AI-assisted project. Samples are fictional and product imagery is AI-generated for this preview. No third-party product feeds or images are bundled. No general redistribution license has been selected.
