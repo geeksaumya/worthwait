@@ -1,5 +1,21 @@
 # Verification
 
+## Price analytics, discount analysis and seller comparisons
+
+Verified on 30 December 2026 using Python 3.11.13, SQLite and a dedicated PostgreSQL 16 instance. The local suite passed 77 tests and explicitly skipped 45 PostgreSQL cases with the server URL unset. With `TEST_POSTGRES_URL` set, all 122 tests passed. The 26 targeted [calculation](../tests/test_analytics.py) and [API](../tests/test_analysis_api.py) cases also passed with warnings treated as errors. The [setup instructions](../README.md#try-it-locally) cover both runs.
+
+| Check | Observed result |
+| --- | --- |
+| Preview parity | Six fictional mug readings gave a ₹333 mean, ₹300 low, ₹360 high, −₹19 change, −5.96% change and 5.97% relative volatility. The inclusive seven-day window held two readings with a ₹309.50 mean. |
+| Discount interpretation | Verified the five-observation minimum, the precedence of the low rule, the 2% and ±5% boundaries and changes of a single paise. Positive, zero, missing and below-price MRPs were handled independently. |
+| Coverage and accuracy | Verified empty, single, flat and irregular series, zero denominators, offset dates, large integer amounts and half-paise ties. A 1,001-point series spanning multiple history pages retained its final price and one-paise increase in the analysis. |
+| Evidence isolation | Checked cutoffs, backfills, revoked sources, inaccessible listing IDs, disabled sellers, invalidations, mixed shipping bases and different variants. Ambiguous selection and conflicting time filters returned 400. |
+| Seller snapshots | The five-listing case required at most three SQL statements. A newer unavailable reading remained visible instead of an older in-stock reading. Only the recent, explicitly in-stock listing qualified. A seller with no data had a null observation. |
+| [Live HTTP example](API.md#try-the-catalogue) | A temporary Flask server returned a ₹309.53 mean for ₹319.05 and ₹300.00. A 33.33% MRP reduction appeared alongside insufficient history for two readings. With five readings the latest price was near the recorded low. A second seller had no observations. |
+| Regressions | All 12 preview tests and six Chrome viewport journeys passed. The migration check reported no pending changes. Dependency and Git secret scans reported no findings. |
+
+The source is fictional. The calculations describe the sample, with no claim about a real retailer. No production load testing or connected browser charts are covered here.
+
 ## Manual observations and public price history
 
 Verified on 18 December 2026. A clean Python 3.11 environment installed the pinned development requirements and passed `pip check`. Running `python -m pytest -q` locally passed 58 tests and explicitly skipped 38 PostgreSQL cases. With a separate `TEST_POSTGRES_URL`, all 96 tests passed on SQLite and PostgreSQL 16. The [price API tests](../tests/test_prices.py) use isolated stores and fictional data.

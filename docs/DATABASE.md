@@ -45,14 +45,21 @@ Name search treats SQL wildcard characters literally. ASCII queries use the gene
 - Database triggers reject ordinary SQL updates to measurements, deletes, and new points from unapproved sources. An audited invalidation leaves the original value intact. The HTTP API performs invalidation and subsequent replacement as separate requests. An invalidated point is hidden even when selecting an earlier recording cutoff. To correct a measurement internally within one transaction, call `original.invalidate(actor, reason)`, flush the invalidation, add the replacement and commit. Roll back the entire transaction if any step fails. Filter by `invalidated_at IS NULL` for analysis. A second invalidation is rejected.
 - Restrict direct database administration separately. Triggers do not protect against privileged schema changes. Use application connections with foreign keys and recursive triggers enabled on SQLite. The administrator Blueprint verifies the active session and CSRF token. Neither the user nor the public history response supplies the recorder identity.
 
-## Proposed analysis behavior
+## Price analysis
 
 ### Analytical definitions
 
-- Read valid observations in ascending observation time for one listing, currency and basis. Periods end at the latest sample and include the lower boundary. Display coverage, count, source and last observed time. Never fill gaps. Joining plotted points is a visual guide only.
-- Current is the latest point. Minimum, maximum and arithmetic mean are observation based. Round only at display. Change is current minus previous, divided by previous and multiplied by 100 for the percentage. Relative volatility is population standard deviation of observed price levels divided by mean, times 100. It measures dispersion, independent of direction. Withhold change and volatility below two samples or for undefined denominators.
+- Read valid observations in ascending observation time for one listing, currency and basis. A trailing period ends at the latest visible sample and includes its lower boundary. An explicit UTC date range is inclusive. The recording cutoff limits later backfills. Approval and invalidation always reflect current visibility. Display coverage, count, source and last observed time. Never fill gaps. Joining plotted points is a visual guide only.
+- Current is the latest point. Minimum, maximum and arithmetic mean are observation based. Round monetary results to paise and percentages to hundredths using half-up rounding on output. Change is current minus previous, divided by previous and multiplied by 100 for the percentage. Relative volatility is population standard deviation of observed price levels divided by mean, times 100. It measures dispersion, independent of direction. Withhold change and volatility below two samples or for undefined denominators.
 - A reduction from MRP is 100 × (MRP − current) / MRP for a positive MRP. Historical difference is 100 × (current − mean) / mean, including the latest observation. With fewer than five observations withhold the historical verdict. Otherwise check within 2% of the minimum first, then within ±5% of the mean, then above or below the mean. These initial thresholds are heuristics. A listed MRP may itself be unreliable.
-- Compare the latest observations of the same variant in INR excluding shipping. Show stock, timestamps and sources separately. Never rank missing, stale or unavailable observations as the best offer. A snapshot is independent of the historical window.
+- Compare active listings of the same variant and one INR basis at a time. The default excludes shipping. Show stock, timestamps and sources separately. Only explicitly in-stock measurements at most 24 hours old at the cutoff qualify for comparison under the provisional demo rule. A seller snapshot is independent of the historical window.
+- Coverage uses the observed endpoints. The day count is the distance between their UTC dates, so two observations on the same day span zero days. The largest consecutive observation gap is expressed in seconds. Sampling is irregular and a long interval does not imply a constant price.
+
+### Numerical behavior
+
+For integer paise values, let `n` be their count, `S` their sum and `Q` their sum of squares. Relative population volatility is `100 × sqrt(n × Q − S²) / S`. Python integers keep the subtraction exact even for very large adjacent prices. The [summary service](../app/analytics.py) uses Decimal for ratios and the square root. It rounds the displayed mean from the exact quotient and remainder.
+
+The low rule checks `100 × current ≤ 102 × low`. The average rule checks `100 × abs(n × current − S) ≤ 5 × S`. Integer comparisons avoid moving a one-paise difference across a classification boundary due to rounding. An MRP comparison uses only the last reading in the window. Missing or zero MRP leaves the claimed reduction unknown. A negative result means the listed price exceeds that MRP.
 
 ### Forecast evaluation
 

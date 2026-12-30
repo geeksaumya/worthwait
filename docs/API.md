@@ -85,6 +85,7 @@ Example response for one fictional observation.
 {
   "product_id": 12, "variant_id": 2, "seller_id": 3, "listing_id": 4,
   "currency": "INR", "basis": "excluding_shipping", "synthetic": true,
+  "window": {"from": "2025-01-01T00:00:00Z", "to": "2025-01-31T23:59:59.999999Z", "days": null},
   "as_of": "2025-02-01T11:00:00Z", "page": 1, "per_page": 365, "total": 1,
   "observations": [
     {
@@ -96,6 +97,63 @@ Example response for one fictional observation.
   ]
 }
 ```
+
+## Price analysis and seller comparison
+
+The following public reads operate on approved fictional measurements. The [calculation definitions](DATABASE.md#analytical-definitions) describe the evidence limits. The API never contacts a retailer.
+
+| GET path under `/api/v1` | Selection | Result |
+| --- | --- | --- |
+| `/products/{id}/analytics` | Same listing, basis and time filters as history | Current, previous, minimum, maximum and mean price, signed change, percentage change and relative volatility |
+| `/products/{id}/discount-analysis` | Same filters as analytics | Historical interpretation, explanation, rule thresholds and a separate claimed MRP discount |
+| `/products/{id}/sellers` | `variant_id`, `basis`, `as_of`, `page`, `per_page` | A dated observation or null for every matching active listing, in seller and listing ID order |
+
+### Select comparable observations
+
+Send `listing_id` or an unambiguous combination of `seller_id` and `variant_id`. The default basis is `excluding_shipping`. Select `including_shipping` explicitly to analyze prices recorded on that basis. The server never converts between them.
+
+History, analytics and discount analysis accept three window choices.
+
+- Omit dates for all visible history.
+- Use inclusive `from` and/or `to` dates or offset timestamps.
+- Use `days=7` or `days=30` for the preview periods. A positive integer up to 3650 is accepted. The window ends at the most recent eligible observation and includes the instant exactly that many days earlier. Do not combine `days` with explicit dates.
+
+Reuse the `as_of` value from history for both calculations and the seller comparison. The recording cutoff excludes later backfills. Withdrawal of source approval or a correction still takes effect. Statistics cover **all** matching observations. Pagination parameters on either calculation return 400. A historical date range on the seller comparison also returns 400.
+
+### Interpret the response
+
+The analysis responses share the listing identity, currency, shipping basis, `synthetic` flag, `as_of` and `window` with history. Coverage includes `observation_count`, `first_observed_at`, `last_observed_at`, `history_days` (difference between UTC calendar dates), `largest_gap_seconds` and `latest` with source, timestamps, shipping and stock. Null endpoints mean the requested bound was open or there was no anchor for a trailing window. A singleton has a zero-day span. Empty windows have null prices and coverage dates. Change and volatility require two readings.
+
+An excerpt from the analytics response for two fictional readings of ₹319.05 and ₹300.00 shows the signed change and relative volatility. The latest listed MRP is ₹450.
+
+```json
+{
+  "observation_count": 2, "history_days": 7, "largest_gap_seconds": 604800,
+  "current_price": 300.00, "previous_price": 319.05,
+  "minimum_price": 300.00, "maximum_price": 319.05, "average_price": 309.53,
+  "price_change": -19.05, "percentage_change": -5.97, "volatility_percent": 3.08
+}
+```
+
+In the discount response for the same two readings, the 33.33% figure refers only to MRP. Two observations are too few to judge the price against its history.
+
+```json
+{
+  "method": "heuristic", "status": "insufficient_history",
+  "message": "At least five observations are needed for a historical comparison.",
+  "current_price": 300.00, "mrp": 450.00, "claimed_discount_percent": 33.33,
+  "historical_average": 309.53, "historical_low": 300.00,
+  "difference_from_average_percent": -3.08
+}
+```
+
+When there are at least five readings, the service checks `near_recorded_low` first, then `near_historical_average`, then `above_historical_average` or `below_historical_average`. Decisions use unrounded values. The latest positive MRP is used only if it belongs to the latest point. Absent or zero MRP yields null. A negative claimed discount means the selling price exceeds the listed MRP.
+
+### Seller snapshots
+
+Supply `variant_id` when a product has multiple variants. The service retains distinct listings from the same seller. Each item supplies `seller_id`, `seller_name`, `listing_id`, `seller_sku`, `latest`, `freshness` and `eligible_for_comparison`. Sellers with no visible evidence have `latest: null`. Results default to 20 per page, with a maximum of 100.
+
+A reading more than 24 hours old at `as_of` is `stale`. Newer readings, including the exact 24-hour boundary, are `recent`. A listing without a reading has the status `missing`. This provisional demo threshold also appears as `stale_after_hours`. Eligibility requires a recent, explicitly in-stock reading. The API never falls back to an older in-stock observation when a newer observation reports unavailable stock. It provides no retailer ranking or purchase recommendation.
 
 ## Try the catalogue
 
@@ -157,14 +215,32 @@ Sign in, create fictional records, then verify the detail, link and deactivation
   # Backfill an earlier fictional observation and verify chronological results.
   offer=$(echo "$saved_listing" | jq -er .id)
   sample=$(jq -nc --argjson listing "$offer" \
-    '{listing_id:$listing,price_paise:30000,currency:"INR",source_reference:"demo-manual",
+    '{listing_id:$listing,price_paise:30000,mrp_paise:45000,currency:"INR",source_reference:"demo-manual",
       observed_at:"2025-01-08T10:00:00Z",availability:"in_stock"}')
   latest=$(manage POST prices "$sample" | jq -er .id)
   prior=$(echo "$sample" | jq -c '.price_paise=31905 | .observed_at="2025-01-01T15:30:00+05:30"')
   manage POST prices "$prior"
   series="$base/products/$id/prices?listing_id=$offer&from=2025-01-01&to=2025-01-31"
   curl -fsS "$series"
-  # A repeated observation returns 409 and leaves both measurements intact.
+  # Add three earlier fictional readings. The seven-day window still contains two.
+  for day in 11 18 25
+  do
+    earlier=$(echo "$sample" | jq -c --arg day "$day" \
+      '.price_paise=35000 | .observed_at=("2024-12-"+$day+"T10:00:00Z")')
+    manage POST prices "$earlier" >/dev/null
+  done
+  # Add a second active seller with no measurements for this variant.
+  other=$(manage POST sellers '{"name":"Second demo shop"}' | jq -er .id)
+  other_sku=$(jq -nc --argjson id "$other" '{seller_id:$id,seller_sku:"S350"}')
+  manage POST "variants/$variant/listings" "$other_sku" >/dev/null
+  product_api="$base/products/$id"
+  cutoff=$(curl -fsS "$series" | jq -er .as_of)
+  filters="listing_id=$offer&as_of=$cutoff"
+  curl -fsS "$product_api/analytics?$filters&days=7"
+  curl -fsS "$product_api/discount-analysis?$filters&days=7"
+  curl -fsS "$product_api/discount-analysis?$filters"
+  curl -fsS "$product_api/sellers?variant_id=$variant&as_of=$cutoff"
+  # A repeated observation returns 409 and leaves the measurements intact.
   curl -i -b "$jar" -H "X-CSRF-Token: $csrf" -H 'Content-Type: application/json' \
     --data "$sample" "$base/admin/prices"
   manage DELETE "prices/$latest" '{"reason":"Incorrect demo entry"}'
@@ -174,7 +250,7 @@ Sign in, create fictional records, then verify the detail, link and deactivation
 )
 ```
 
-Expect the same seller, product, variant and listing IDs in the detail and the resolution result. The empty seller list after deactivation shows the effect of changing visibility. History should show ₹319.05 before ₹300.00. The duplicate is rejected. Invalidation hides ₹300.00 while its original value and reason remain in the authenticated result. Stop the local server after testing and discard the temporary database securely.
+Expect the same seller, product, variant and listing IDs in the detail and the resolution result. The empty seller list after deactivation shows the effect of changing visibility. January history should show ₹319.05 before ₹300.00. The seven-day reading has a ₹309.53 average and insufficient evidence for a historical verdict. The five-point comparison is near the recorded low. The second seller has no observation. The duplicate is rejected. Invalidation hides ₹300.00 while its original value and reason remain in the authenticated result. Stop the local server after testing and discard the temporary database securely.
 
 The cookie is HttpOnly and SameSite=Lax. Production sets Secure and requires HTTPS. Sessions expire after 30 minutes. A new login replaces the previous session for the same operator. A process accepts up to five login attempts per direct client address and 60 total per rolling minute. Forwarded address headers are ignored. These counters reset on restart. Shared throttling and verified proxy settings are required before public hosting.
 
@@ -184,8 +260,6 @@ The following operations are pending. Prefix paths with `/api/v1`. Use JSON exce
 
 | Authorization | Methods and paths | Purpose |
 | --- | --- | --- |
-| public | GET `/products/{id}/analytics`, `/products/{id}/discount-analysis` | Filter by listing or unambiguous seller and variant. Include coverage, observation times, source, shipping and currency. |
-| public | GET `/products/{id}/sellers?variant_id=2` | Latest comparable observations per listing, each with its own timestamp, provenance, stock and price basis |
 | public | GET `/products/{id}/prediction?listing_id=4` | Conditional estimate with horizon, evaluation date and limitations. Return unavailable with a reason for unsupported data. |
 | admin only | POST `/admin/prices/import` | Validated CSV report with row numbers and reasons |
 | account | POST `/auth/register`, `/auth/login`, `/auth/logout` | Session lifecycle with CSRF protection and rate limits |
@@ -194,10 +268,6 @@ The following operations are pending. Prefix paths with `/api/v1`. Use JSON exce
 | owner | POST `/goals/{id}/allocations`, `/goals/{id}/releases`, `/goals/{id}/reallocations`, `/goals/{id}/purchase-reports` | Validated virtual actions. Reallocation requires another owned goal. Reports never charge anyone. |
 | owner | GET/PATCH `/alert-preferences/{watch_id}` | Explicit opt-in, threshold, channel and quiet hours |
 | owner | GET `/account/export`, DELETE `/account` | Authenticated export and policy-bound deletion |
-
-## Proposed product analysis
-
-Share the listing, basis, window and recording cutoff between price history, analytics and discount analysis. The analytics and discount routes are pending. For a fictional window of ₹319 and ₹300 the expected count is 2, current and minimum ₹300, maximum ₹319, mean ₹309.50, change −₹19 (−5.96%) and relative volatility 3.07%. Against ₹450 MRP the latest reading is 33.33% lower. Withhold the historical verdict below five observations. See [calculation rules](DATABASE.md).
 
 ## Proposed CSV import
 
