@@ -4,14 +4,13 @@ from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import contains_eager
 from werkzeug.exceptions import Conflict, Forbidden, NotFound
 
 from .database import db
 from .demo_source import source_reference
 from .models import Listing, ObservationRecorder, PriceObservation, Product, Seller, Source, Variant
 from .models.common import utc_now
-from .price_input import date_bound, instant, measurement, price_basis
+from .price_input import measurement
 from .validation import InvalidInput, identifier, text
 
 
@@ -120,39 +119,6 @@ def record(data, actor):
     }
     db.session.commit()
     return response
-
-
-def history(product_id, selectors, query, page, per_page):
-    start = date_bound(query.get("from"))
-    end = date_bound(query.get("to"), end=True)
-    if start and end and start > end:
-        raise InvalidInput("The start must precede or equal the end.")
-    now = utc_now()
-    cutoff = instant(query["as_of"]) if "as_of" in query else now
-    if cutoff > now:
-        raise InvalidInput("The recording cutoff cannot be in the future.")
-    basis = price_basis(query.get("basis", "excluding_shipping"))
-    identity = listing_identity(product_id=product_id, **selectors)
-    statement = (
-        select(PriceObservation).join(PriceObservation.source)
-        .options(contains_eager(PriceObservation.source))
-        .where(PriceObservation.listing_id == identity["listing_id"],
-               PriceObservation.currency == "INR", PriceObservation.price_basis == basis,
-               PriceObservation.invalidated_at.is_(None), PriceObservation.created_at <= cutoff,
-               Source.dataset_kind == "synthetic", Source.source_type == "manual",
-               Source.reuse_status == "approved")
-        .order_by(PriceObservation.observed_at, PriceObservation.id)
-    )
-    if start:
-        statement = statement.where(PriceObservation.observed_at >= start)
-    if end:
-        statement = statement.where(PriceObservation.observed_at <= end)
-    result = db.paginate(statement, page=page, per_page=per_page, max_per_page=1000, error_out=False)
-    return identity | {
-        "currency": "INR", "basis": basis, "synthetic": True, "as_of": timestamp(cutoff),
-        "page": page, "per_page": per_page, "total": result.total,
-        "observations": [point_data(point, point.source) for point in result.items],
-    }
 
 
 def audit(observation_id, *, actor=None, reason=None):

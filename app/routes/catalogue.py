@@ -2,12 +2,13 @@
 
 from flask import Blueprint, request
 
-from app import catalogue, prices
+from app import catalogue, price_reads
 from app.database import db
 from app.routes import price_json
 from app.validation import InvalidInput, body, path_id, text, url
 
 public = Blueprint("catalogue", __name__)
+SERIES_PARAMS = {"listing_id", "seller_id", "variant_id", "basis", "from", "to", "days", "as_of"}
 
 
 def page_number(key, default, maximum):
@@ -25,8 +26,10 @@ def validate_query():
     allowed = {
         "catalogue.products": {"page", "per_page", "search", "category"},
         "catalogue.sellers": {"page", "per_page"},
-        "catalogue.history": {"listing_id", "seller_id", "variant_id", "basis", "from", "to",
-                              "as_of", "page", "per_page"},
+        "catalogue.history": SERIES_PARAMS | {"page", "per_page"},
+        "catalogue.analytics": SERIES_PARAMS,
+        "catalogue.discount_analysis": SERIES_PARAMS,
+        "catalogue.seller_snapshots": {"variant_id", "basis", "as_of", "page", "per_page"},
     }.get(request.endpoint, set())
     if any(key not in allowed or len(values) != 1 for key, values in request.args.lists()):
         raise InvalidInput("Unknown or repeated query parameter.")
@@ -65,12 +68,36 @@ def sellers():
     return collection(catalogue.sellers(), catalogue.seller_data)
 
 
+def series_selectors():
+    return {key: path_id(request.args[key]) for key in
+            ("listing_id", "seller_id", "variant_id") if key in request.args}
+
+
 @public.get("/products/<product_id>/prices")
 def history(product_id):
-    selectors = {key: path_id(request.args[key]) for key in
-                 ("listing_id", "seller_id", "variant_id") if key in request.args}
-    result = prices.history(
-        path_id(product_id), selectors, request.args,
+    result = price_reads.history(
+        path_id(product_id), series_selectors(), request.args,
         page_number("page", 1, 100000), page_number("per_page", 365, 1000),
     )
     return price_json(result)
+
+
+@public.get("/products/<product_id>/analytics")
+def analytics(product_id):
+    return price_json(price_reads.analyze(path_id(product_id), series_selectors(), request.args))
+
+
+@public.get("/products/<product_id>/discount-analysis")
+def discount_analysis(product_id):
+    return price_json(price_reads.analyze(
+        path_id(product_id), series_selectors(), request.args, discount=True,
+    ))
+
+
+@public.get("/products/<product_id>/sellers")
+def seller_snapshots(product_id):
+    variant_id = path_id(request.args["variant_id"]) if "variant_id" in request.args else None
+    return price_json(price_reads.seller_snapshots(
+        path_id(product_id), variant_id, request.args,
+        page_number("page", 1, 100000), page_number("per_page", 20, 100),
+    ))
