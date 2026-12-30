@@ -12,42 +12,25 @@ We complete these **one prioritised action at a time**.
 
 | Priority | Action | Status | Cost |
 | ---: | --- | --- | --- |
-| 1 | Clean up remote GitHub branches & approve pushing `development` | **Next action** | Free |
-| 2 | Create a Netlify account & deploy the static preview (`docs/preview`) | Pending (#1) | Free tier |
-| 3 | Approve backend hosting & managed PostgreSQL provider | Pending (#2/#3) | Free tier / potentially paid at scale |
+| 1 | Clean up remote GitHub branches & push `development` | **Done (verified)** | Free |
+| 2 | Create a Netlify account & deploy the static preview (`docs/preview`) | **Next action** | Free tier |
+| 3 | Approve backend hosting & managed PostgreSQL provider | Pending (#2) | Free tier / potentially paid at scale |
 | 4 | Configure production environment variables in hosting dashboard | Pending (#3) | Free |
-| 5 | Confirm local ignored file cleanup & default branch rules | Optional / anytime | Free |
+| 5 | Decide on local legacy kickoff file & optional `main` branch protection | Optional / anytime | Free |
 | 6 | Approve real data sources & verify reuse permissions | Pending (before real data) | Free to review; APIs may be paid |
 | 7 | Check domain name, branding, privacy policy & legal review | Pending (before public launch) | Paid for domain / potentially paid for legal |
 
 ---
 
 ## 1. Clean up remote GitHub branches
-**Status:** Next action · **Cost:** Free
+**Status:** Done · **Cost:** Free
 
-- **What you need to do:**
-  Approve pushing the local `development` branch (`018fce3`) to GitHub and deleting the six merged remote `codex/milestone-0` through `codex/milestone-5` branches (or delete those six branches directly in GitHub).
-- **Why it is necessary:**
-  Local branches are already cleaned up (`main` and `development` only), and CI triggers are updated in `018fce3`. GitHub still shows the old tool-branded branch names until they are removed remotely, and GitHub won't run CI on `development` until it is pushed.
-- **Where you need to do it:**
-  Either confirm here so I can push `development` and remove the merged remote branches for you, **or** do it in your browser at `https://github.com/geeksaumya/worthwait/branches`.
-- **Exact instructions (browser option):**
-  1. Open `https://github.com/geeksaumya/worthwait/branches`.
-  2. Confirm `main` is marked as the **Default** branch (pointing at `20f3683`).
-  3. Click the trash/delete icon next to each of these six already-merged branches:
-     - `codex/milestone-0`
-     - `codex/milestone-1`
-     - `codex/milestone-2`
-     - `codex/milestone-3`
-     - `codex/milestone-4`
-     - `codex/milestone-5`
-  4. Do **not** delete `main`.
-  5. Reply here once done (or reply asking me to run the push + remote branch deletions for you).
+All six legacy milestone branches on GitHub were verified as ancestors of `main` (`20f3683`) and deleted after pushing `development`. Only `main` and `development` remain. No direct changes were made to `main`.
 
 ---
 
 ## 2. Deploy the static preview demo on Netlify
-**Status:** Pending (#1) · **Cost:** Free (Netlify Starter tier; paid only if you exceed free usage limits or buy add-ons)
+**Status:** Next action · **Cost:** Free (Netlify Starter tier; paid only if you exceed free usage limits or buy add-ons)
 
 - **What you need to do:**
   Create or sign into a Netlify account and connect the `geeksaumya/worthwait` repository to deploy `docs/preview`.
@@ -104,12 +87,12 @@ We complete these **one prioritised action at a time**.
 **Status:** Anytime · **Cost:** Free
 
 - **What you need to do:**
-  1. Decide whether to rename or delete the local ignored `START_CODEX.md` file in your project root and remove its line from `.gitignore`.
+  1. Decide whether to delete the obsolete local kickoff prompt file in your project root (or archive it inside `.local/`). Do not commit it.
   2. Optionally configure a GitHub branch ruleset on `main` requiring CI checks (`preview`, `api`, `audit`) to pass before merging pull requests.
 - **Why it is necessary:**
-  Prevents accidental broken merges to `main` and finishes removing the last local filename reference.
+  Prevents accidental broken merges to `main` and keeps the working tree free of obsolete untracked files.
 - **Where you need to do it:**
-  Local folder (for `START_CODEX.md`) and `https://github.com/geeksaumya/worthwait/settings/branches` (for rules).
+  Local project root (for the obsolete kickoff file) and `https://github.com/geeksaumya/worthwait/settings/branches` (for rules).
 
 ---
 

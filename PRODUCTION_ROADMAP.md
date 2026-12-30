@@ -19,8 +19,8 @@ This document tracks WorthWait's actual progress from its current development/de
 | Area | Status | Notes |
 | --- | --- | --- |
 | Production branch (`main`) | Done (`20f3683`) | Contains static preview, Flask API, migrations, catalogue, observations, and analytics. |
-| Ongoing branch (`development`) | In progress (`018fce3` + uncommitted UI work) | Contains local repository/CI cleanup commit (`018fce3`) and uncommitted connected-frontend work. Not yet pushed to GitHub. |
-| Remote GitHub branches | Needs cleanup | `origin/codex/milestone-0` through `origin/codex/milestone-5` still exist on GitHub (all already merged into `main`). |
+| Ongoing branch (`development`) | In progress | Contains repository/CI cleanup, documentation, and roadmap commits, plus uncommitted connected-frontend work. |
+| Remote GitHub branches | Clean (after Stage 1 push) | Legacy merged milestone branches removed after verifying ancestry against `main` (`20f3683`). Only `main` and `development` remain. |
 | Static frontend preview (`docs/preview/`) | Working demo | Standalone HTML/CSS/JS/WebP demo using fictional in-memory data. Resets on reload. Ready to deploy on Netlify. |
 | Flask backend & JSON API | Working locally on `main` | Health, catalogue reads/writes, admin auth/CSRF, manual synthetic observations, price history, analytics, discount analysis, seller snapshots. Verified in [docs/TESTING.md](docs/TESTING.md). |
 | Database & migrations | Working locally on `main` | SQLite locally and PostgreSQL 16 in CI; explicit Alembic/Flask-Migrate up to `0003_observation_recorders`. |
@@ -35,13 +35,13 @@ This document tracks WorthWait's actual progress from its current development/de
 
 ## Roadmap Stages
 
-### Stage 1 — Repository, Branding & Branch Hygiene · In progress
-- [x] Remove Codex references from tracked `README.md` and `.github/workflows/ci.yml` (`018fce3`).
+### Stage 1 — Repository, Branding & Branch Hygiene · Completing
+- [x] Remove tool-specific branding from tracked project files, `.gitignore`, `README.md`, and `.github/workflows/ci.yml`.
 - [x] Update CI workflow triggers to `[main, development]` on `push` and `pull_request`.
-- [x] Rename active local branch to `development` and remove merged local `codex/milestone-*` branches while preserving all uncommitted work.
+- [x] Rename active local branch to `development` and remove merged local milestone branches while preserving all uncommitted work.
 - [x] Establish `PRODUCTION_ROADMAP.md`, `MANUAL_ACTIONS.md`, and `CHANGELOG.md` without duplicating existing `docs/` guides.
-- [ ] **Manual action:** Push `development` and remove merged remote `codex/milestone-0`–`5` branches on GitHub (see [MANUAL_ACTIONS.md](MANUAL_ACTIONS.md#1-clean-up-remote-github-branches)).
-- [ ] Verify GitHub CI passes on `development` and confirm branch rules on `main`.
+- [x] Verify all six remote legacy milestone branches are merged into `main` (`20f3683`), push `development`, and remove those merged remote branches.
+- [ ] Confirm GitHub CI passes on `development` and review optional branch protection rules on `main`.
 
 ### Stage 2 — Static Frontend Demo on Netlify · Pending
 - [ ] Create/connect Netlify site pointing to `geeksaumya/worthwait` (`docs/preview` publish directory, no build command).

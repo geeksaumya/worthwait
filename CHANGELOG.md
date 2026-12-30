@@ -11,8 +11,9 @@ All notable changes to WorthWait are recorded here in reverse chronological orde
 - Updated `README.md` with links to the roadmap, manual actions checklist, and changelog.
 
 ### Changed (`018fce3`)
-- Removed Codex branding from `README.md` while keeping the honest AI-assisted project disclosure.
-- Updated `.github/workflows/ci.yml` triggers from `[main, "codex/**"]` to `[main, development]` on `push` and `pull_request`.
+- Removed tool-specific branding from `README.md` while keeping the honest AI-assisted project disclosure.
+- Updated `.github/workflows/ci.yml` branch triggers to `[main, development]` on `push` and `pull_request`.
+- Removed the obsolete local kickoff filename entry from `.gitignore`.
 - Renamed the active local development branch to `development` and removed merged local milestone branches (`main` remains at `20f3683`).
 
 ### Work in progress (uncommitted on `development`)
