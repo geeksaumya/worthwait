@@ -4,15 +4,17 @@
 
 WorthWait is a **smart price history and product analysis platform**. Search for a product or paste a known retailer link, inspect dated prices, compare sellers and check how a listed discount compares with the recorded average.
 
-**Interactive design preview.** Four fictional products, six sample sellers and seller-specific series illustrate the analysis. All data is synthetic. You can track a price, set a target or try a manual or CSV observation in memory. Reloading clears the session. No account, external request, trained forecast, notification delivery or payment is involved.
+**Current status** · The connected Flask application is in development. It uses persisted catalogue records and renders seller-specific price history with Chart.js. The default local catalogue starts empty. Production hosting, authorized real price history, persistent shopper accounts, notifications and automated collection are pending. [Release roadmap](PRODUCTION_ROADMAP.md)
 
-![Search by name or link and inspect recent price movements](docs/screenshots/desktop-home.png)
+![WorthWait search connected to a new local database](docs/screenshots/desktop-catalogue.png)
 
-[Mobile search](docs/screenshots/mobile-home.png) · [Desktop analysis](docs/screenshots/desktop-product.png) · [Mobile analysis](docs/screenshots/mobile-product.png) · [Admin example](docs/screenshots/desktop-admin.png) · [All screens](docs/DESIGN.md)
+[Mobile search](docs/screenshots/mobile-catalogue.png) · [Desktop analysis](docs/screenshots/desktop-connected-product.png) · [Mobile analysis](docs/screenshots/mobile-connected-product.png) · [All screens](docs/DESIGN.md)
+
+The analysis captures use isolated fictional test records. They make no claims about actual retailers or historical prices.
 
 ## Try it locally
 
-Use Python 3.11 from the repository root of this revision. The application starts with a local SQLite database and serves the standalone preview. The example below explicitly creates the empty catalogue schema. There are no preset accounts, passwords or price observations.
+Use Python 3.11 from the repository root of this revision. Flask serves Jinja pages and the JSON API from the same local address. The example below explicitly creates the empty catalogue schema. There are no preset accounts, passwords or price observations.
 
 ```sh
 python3.11 -m venv .venv
@@ -35,7 +37,7 @@ curl -i http://127.0.0.1:5055/api/v1/health
 curl -i 'http://127.0.0.1:5055/api/v1/products?search=mug'
 ```
 
-A successful database check returns HTTP 200 with `{"status":"ok"}`. When the database is unavailable, the endpoint responds with HTTP 503. Health never creates tables. A migrated database reports `0003_observation_recorders (head)`. A new catalogue returns an empty search result because the preview fixtures stay in browser memory.
+A successful database check returns HTTP 200 with `{"status":"ok"}`. When the database is unavailable, the endpoint responds with HTTP 503. Health never creates tables. A migrated database reports `0003_observation_recorders (head)`. A new catalogue returns an empty search result until a product is added. Startup and migration never load examples.
 
 Follow the [curl walkthrough](docs/API.md#try-the-catalogue) to provision a local administrator, register a fictional manual source, link a product to a seller, record prices, compare the two historical windows and verify an audited correction. Read the [price history contract](docs/API.md#price-observations) for date, seller and shipping filters. The [database guide](docs/DATABASE.md) covers migration and recovery.
 
@@ -46,7 +48,7 @@ Follow the [curl walkthrough](docs/API.md#try-the-catalogue) to provision a loca
 - Only use a dedicated test database for `TEST_POSTGRES_URL`. The PostgreSQL tests skip when unset. Supply a role with permission to create disposable schemas. The suite creates and removes a uniquely named schema for each migration test. For example, with a locally configured test database, run `TEST_POSTGRES_URL=postgresql://localhost/worthwait_test python -m pytest -q -rs`. CI supplies a disposable PostgreSQL 16 service.
 - Administrator access requires a random `SECRET_KEY` of at least 32 characters even locally. Read-only catalogue requests work without a key. `WORTHWAIT_ENV=production` requires PostgreSQL, debug disabled and a separate key. The local server and per-process login limits are for development only.
 
-### Explore the preview
+### Optional offline exercises
 
 You can also open `docs/preview/index.html` directly without Python.
 
@@ -56,26 +58,27 @@ You can also open `docs/preview/index.html` directly without Python.
 4. In **Admin preview**, record a fictional observation or choose **Use sample**, **Review CSV** and **Import CSV**. Repeating a batch reports duplicates. Only use fictional data.
 5. Optionally choose **Plan in SaveCart** on the Clay House mug. Review a virtual goal and view its history. On a fresh session a simulated move from ₹300 to ₹199 leaves a potential ₹101 remainder on a fully funded goal. Nothing is bought, ordered or delivered.
 
-## Test the preview
+## Test the browser flows
 
 Use Node.js for the built-in tests. The browser suite also requires Google Chrome and Playwright. From a fresh checkout, install the development-only dependency locally if it is unavailable.
 
 ```sh
 node --test tests/preview.test.cjs
-npm install --no-save --no-package-lock playwright@1.62.1
+npm install --no-save --no-package-lock --ignore-scripts playwright@1.62.1
+python -m tests.run_browser
 node tests/preview.browser.cjs
 ```
 
-Add `--screenshots` to the browser command to regenerate tracked desktop and mobile captures. See the [verification report](docs/TESTING.md) for tested versions, failures, fixes and limitations.
+The Python runner starts a temporary loopback server, checks a blank database, then loads synthetic fixtures into that disposable database and checks the full journey. It leaves the regular catalogue alone. The Node command tests the separate offline exercises. Add `--screenshots` to either command to regenerate tracked desktop and mobile captures. See the [verification report](docs/TESTING.md) for tested versions, failures, fixes and limitations.
 
 ## Design and implementation
 
-The preview uses local HTML, CSS, JavaScript and WebP imagery. The separate Flask API supports catalogue search, stored-link lookup, product details, seller lists and authenticated management. SQLAlchemy and Flask-Migrate support SQLite and PostgreSQL. Administrators can enter fictional manual observations and invalidate errors with a reason. Public history shows dated prices for one listing and basis at a time. The [analysis API](docs/API.md#price-analysis-and-seller-comparison) reports price statistics, separates MRP discounts from historical context and shows dated seller snapshots for one variant. Real data ingestion, CSV persistence and connected charts are pending. Forecast evaluation uses Pandas, NumPy and scikit-learn only when sufficient permitted data is available. SaveCart is an optional virtual planning feature. Real savings transfers require an approved regulated partner and separate legal, security, provider and owner decisions. WorthWait must never take independent custody.
+The browser uses server-rendered HTML, local CSS, JavaScript, Chart.js and WebP imagery. The Flask API supports catalogue search, stored-link lookup, product details, seller lists and authenticated management. SQLAlchemy and Flask-Migrate support SQLite and PostgreSQL. Administrators can enter fictional manual observations and invalidate errors with a reason. Public history shows dated prices for one listing and basis at a time. The [analysis API](docs/API.md#price-analysis-and-seller-comparison) reports price statistics, separates MRP discounts from historical context and shows dated seller snapshots for one variant. Real data ingestion and CSV persistence are pending. Tab-local watchlists and targets run on demand. No messages are sent. Forecast evaluation uses Pandas, NumPy and scikit-learn only when sufficient permitted data is available. SaveCart is an optional virtual planning feature. Real savings transfers require an approved regulated partner and separate legal, security, provider and owner decisions. WorthWait must never take independent custody.
 
 - [Production roadmap](PRODUCTION_ROADMAP.md) · [Manual actions checklist](MANUAL_ACTIONS.md) · [Changelog](CHANGELOG.md)
 - [Product overview and savings boundaries](docs/PRODUCT.md)
-- [Architecture and ERD](docs/ARCHITECTURE.md) · [Database and calculation rules](docs/DATABASE.md)
+- [Architecture, hosting and ERD](docs/ARCHITECTURE.md) · [Database and calculation rules](docs/DATABASE.md)
 - [API and proposed contracts](docs/API.md) and [decision record](docs/DECISIONS.md)
 - [Synthetic data and source permissions](docs/SOURCE_REGISTER.md)
 
-This is an AI-assisted project. Samples are fictional and product imagery is AI-generated for this preview. No third-party product feeds or images are bundled. No general redistribution license has been selected.
+This is an AI-assisted project. Samples are fictional and product imagery is AI-generated for WorthWait. No third-party product feeds or images are bundled. No general redistribution license has been selected.

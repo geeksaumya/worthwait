@@ -11,7 +11,18 @@
 | POST to the health endpoint | 405 | `{"error":{"code":"method_not_allowed","message":"Method Not Allowed"}}` |
 | Unknown API route | 404 | `{"error":{"code":"not_found","message":"Not Found"}}` |
 
-The check confirms SQL connectivity only. It cannot establish that migrations have run or retailer data is current. The site root redirects to the self-contained browser example at `/preview/index.html`. Preview forms never submit to the API.
+The check confirms SQL connectivity only. It cannot establish that migrations have run or retailer data is current. The root renders the connected catalogue. The standalone exercises at `/preview/index.html` remain separate in development.
+
+## Browser routes
+
+| Request | Result |
+| --- | --- |
+| `GET /` | Search names and filter by category. Default order is latest observed price, excluding shipping. Use `order=added` for new products. Each page contains up to 12 active products. |
+| `POST /search` | Submit `search` and optional `category` as form fields. A stored HTTPS link redirects with 303 to its internal product and listing IDs. Unknown links return a generic 404 without reflecting the submitted link or contacting its host. Names redirect to filtered results. |
+| `GET /products/{id}` | Select an active listing or variant. The default is the first active listing by variant and listing ID. Use `listing_id`, `variant_id`, `basis`, `days=7`, `days=30` or omit days for all history. A chart and table page contains up to 100 observations. High and low dates identify the latest occurrence in UTC. Statistics use the full selection. |
+| `GET /watchlist`, `GET /alerts` | Tab-local preferences. JavaScript fetches fresh product and analytics responses on page load. No account, scheduled monitoring or delivery. |
+
+These HTML routes share the database services used by the JSON API. In production, a synthetic database blocks catalogue and administration requests with 503. Static exercises and fixture installation are disabled. A successful connectivity check alone cannot establish readiness for users.
 
 ## Catalogue
 
@@ -44,7 +55,7 @@ A rejected request returns an error object such as `{"error":{"code":"bad_reques
 
 ## Price observations
 
-All price routes use the `/api/v1` prefix. They serve **fictional manual data only**. The [source register](SOURCE_REGISTER.md) records the scope. A fresh database contains no observations. The CLI command `python -m flask --app app init-demo-source demo-manual` explicitly designates a dedicated store as synthetic and registers a public source label. Use only fictional data in that store. Repeating the command leaves an existing approved manual source intact. It cannot convert a real store or reinstate a withdrawn source.
+All price routes use the `/api/v1` prefix. They serve **fictional manual data only**. The [source register](SOURCE_REGISTER.md) records the scope. A fresh database contains no observations. The CLI command `python -m flask --app app init-test-source test-manual` explicitly designates a dedicated store as synthetic and registers a public source label. Use only fictional data in that store. Repeating the command leaves an existing approved manual source intact. It cannot convert a real store or reinstate a withdrawn source.
 
 | Method and path | Access | Result |
 | --- | --- | --- |
@@ -55,11 +66,11 @@ All price routes use the `/api/v1` prefix. They serve **fictional manual data on
 
 ### Recording
 
-Example request for a fictional listing, assuming listing 4 and an approved demo source already exist.
+Example request for a fictional listing, assuming listing 4 and an approved test source already exist.
 
 ```json
 {
-  "listing_id": 4, "source_reference": "demo-manual",
+  "listing_id": 4, "source_reference": "test-manual",
   "price": 319.05, "mrp": 450, "shipping_paise": 0,
   "currency": "INR", "price_basis": "excluding_shipping",
   "availability": "in_stock", "observed_at": "2025-01-01T15:30:00+05:30"
@@ -92,7 +103,7 @@ Example response for one fictional observation.
       "id": 7, "observed_at": "2025-01-01T10:00:00Z", "created_at": "2025-01-01T10:01:00Z",
       "price": 319.05, "price_paise": 31905, "mrp": 450.00, "mrp_paise": 45000,
       "shipping_paise": 0, "availability": "in_stock",
-      "source_type": "manual", "source_reference": "demo-manual"
+      "source_type": "manual", "source_reference": "test-manual"
     }
   ]
 }
@@ -153,7 +164,7 @@ When there are at least five readings, the service checks `near_recorded_low` fi
 
 Supply `variant_id` when a product has multiple variants. The service retains distinct listings from the same seller. Each item supplies `seller_id`, `seller_name`, `listing_id`, `seller_sku`, `latest`, `freshness` and `eligible_for_comparison`. Sellers with no visible evidence have `latest: null`. Results default to 20 per page, with a maximum of 100.
 
-A reading more than 24 hours old at `as_of` is `stale`. Newer readings, including the exact 24-hour boundary, are `recent`. A listing without a reading has the status `missing`. This provisional demo threshold also appears as `stale_after_hours`. Eligibility requires a recent, explicitly in-stock reading. The API never falls back to an older in-stock observation when a newer observation reports unavailable stock. It provides no retailer ranking or purchase recommendation.
+A reading more than 24 hours old at `as_of` is `stale`. Newer readings, including the exact 24-hour boundary, are `recent`. A listing without a reading has the status `missing`. This provisional test threshold also appears as `stale_after_hours`. Eligibility requires a recent, explicitly in-stock reading. The API never falls back to an older in-stock observation when a newer observation reports unavailable stock. It provides no retailer ranking or purchase recommendation.
 
 ## Try the catalogue
 
@@ -161,10 +172,10 @@ Use a fresh **disposable local store** in a terminal with the [virtual environme
 
 ```sh
 export WORTHWAIT_ENV=development
-export DATABASE_URL="sqlite:///$(mktemp -d)/demo.db"
+export DATABASE_URL="sqlite:///$(mktemp -d)/test.db"
 export SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
 python -m flask --app app db upgrade
-python -m flask --app app init-demo-source demo-manual
+python -m flask --app app init-test-source test-manual
 python -m flask --app app create-admin operator
 python -m flask --app app run --host 127.0.0.1 --port 5056 --no-debugger --no-reload
 ```
@@ -197,7 +208,7 @@ Sign in, create fictional records, then verify the detail, link and deactivation
     curl -fsS -b "$jar" -H "X-CSRF-Token: $csrf" -H 'Content-Type: application/json' \
       -X "$1" --data "$3" "$base/admin/$2"
   }
-  seller=$(manage POST sellers '{"name":"Demo shop"}' | jq -er .id)
+  seller=$(manage POST sellers '{"name":"Test shop"}' | jq -er .id)
   product=$(manage POST products '{"name":"Blue mug","category":"Home","variant_key":"350ml"}')
   id=$(echo "$product" | jq -er .id)
   variant=$(echo "$product" | jq -er '.variants[0].id')
@@ -215,7 +226,7 @@ Sign in, create fictional records, then verify the detail, link and deactivation
   # Backfill an earlier fictional observation and verify chronological results.
   offer=$(echo "$saved_listing" | jq -er .id)
   sample=$(jq -nc --argjson listing "$offer" \
-    '{listing_id:$listing,price_paise:30000,mrp_paise:45000,currency:"INR",source_reference:"demo-manual",
+    '{listing_id:$listing,price_paise:30000,mrp_paise:45000,currency:"INR",source_reference:"test-manual",
       observed_at:"2025-01-08T10:00:00Z",availability:"in_stock"}')
   latest=$(manage POST prices "$sample" | jq -er .id)
   prior=$(echo "$sample" | jq -c '.price_paise=31905 | .observed_at="2025-01-01T15:30:00+05:30"')
@@ -230,7 +241,7 @@ Sign in, create fictional records, then verify the detail, link and deactivation
     manage POST prices "$earlier" >/dev/null
   done
   # Add a second active seller with no measurements for this variant.
-  other=$(manage POST sellers '{"name":"Second demo shop"}' | jq -er .id)
+  other=$(manage POST sellers '{"name":"Second test shop"}' | jq -er .id)
   other_sku=$(jq -nc --argjson id "$other" '{seller_id:$id,seller_sku:"S350"}')
   manage POST "variants/$variant/listings" "$other_sku" >/dev/null
   product_api="$base/products/$id"
@@ -243,7 +254,7 @@ Sign in, create fictional records, then verify the detail, link and deactivation
   # A repeated observation returns 409 and leaves the measurements intact.
   curl -i -b "$jar" -H "X-CSRF-Token: $csrf" -H 'Content-Type: application/json' \
     --data "$sample" "$base/admin/prices"
-  manage DELETE "prices/$latest" '{"reason":"Incorrect demo entry"}'
+  manage DELETE "prices/$latest" '{"reason":"Incorrect test entry"}'
   curl -fsS "$series"
   curl -fsS -b "$jar" "$base/admin/prices/$latest"
   manage POST logout ''
@@ -271,7 +282,7 @@ The following operations are pending. Prefix paths with `/api/v1`. Use JSON exce
 
 ## Proposed CSV import
 
-POST `/admin/prices/import` accepts a bounded CSV with header `product_name,seller_name,price,mrp,currency,availability,observed_at`. Match exactly one existing listing. Validate every row using the manual rules. Return counts and row-level reasons. Preview first, confirm the reviewed file digest and revalidate inside a transaction. If any row is invalid, write zero. Skip reported exact duplicates. Return inserted, rejected and skipped counts. Keep demo imports isolated.
+POST `/admin/prices/import` accepts a bounded CSV with header `product_name,seller_name,price,mrp,currency,availability,observed_at`. Match exactly one existing listing. Validate every row using the manual rules. Return counts and row-level reasons. Preview first, confirm the reviewed file digest and revalidate inside a transaction. If any row is invalid, write zero. Skip reported exact duplicates. Return inserted, rejected and skipped counts. Keep test imports isolated.
 
 ## Optional virtual allocation
 

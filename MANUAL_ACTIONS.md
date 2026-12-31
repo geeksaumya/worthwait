@@ -1,119 +1,37 @@
-# WorthWait — Manual Actions Checklist
+# WorthWait release checklist
 
-This file tracks every action that requires your personal accounts, approvals, credentials, payments, legal/data decisions, or manual verification.
+Only the current row needs a response. The remaining steps are for later review. Do not put passwords, private keys, connection strings, access tokens or screenshots of secrets in issues, chat, source files or commits.
 
-> **Security rule:** Never paste passwords, API keys, `SECRET_KEY`, database connection strings, or private tokens into chat or commit them to Git. Enter secrets only inside the hosting provider's environment settings or your local untracked `.env` file.
+## Current action — review the connected application
 
-We complete these **one prioritised action at a time**.
+**Cost** · No charge. **Where** · [Local application](http://localhost:5055/) on the development computer and the [desktop and phone captures](docs/DESIGN.md).
 
----
+1. Open the local address. Confirm that search leads the page. The regular local catalogue is empty until approved data can be ingested.
+2. Search for a name, clear the filters, then try an unknown HTTPS product link. Confirm that the app explains the missing match.
+3. Compare the desktop and phone captures made using isolated fictional records. Check the seller, dated chart, average and discount explanation.
+4. Approve the connected interface or describe the changes needed. Approval covers this interface and the next administration milestone only. Publishing and spending have separate decisions.
 
-## Summary Queue
+The engineering check is a passing workflow on the exact revision and a matching remote branch. No new account, API token or payment is required for this review.
 
-| Priority | Action | Status | Cost |
-| ---: | --- | --- | --- |
-| 1 | Clean up remote GitHub branches & push `development` | **Done (verified)** | Free |
-| 2 | Create a Netlify account & deploy the static preview (`docs/preview`) | **Next action** | Free tier |
-| 3 | Approve backend hosting & managed PostgreSQL provider | Pending (#2) | Free tier / potentially paid at scale |
-| 4 | Configure production environment variables in hosting dashboard | Pending (#3) | Free |
-| 5 | Decide on local legacy kickoff file & optional `main` branch protection | Optional / anytime | Free |
-| 6 | Approve real data sources & verify reuse permissions | Pending (before real data) | Free to review; APIs may be paid |
-| 7 | Check domain name, branding, privacy policy & legal review | Pending (before public launch) | Paid for domain / potentially paid for legal |
+## Later actions in order
 
----
+| Order | Owner action, location and reason | How it will be verified | Potential cost |
+| --- | --- | --- | --- |
+| 1 | Choose a first data source. Supply its public terms link or identify a licensed dataset. Confirm rights for prices, history, attribution, imagery and deletion before any import. Keep private agreements outside Git. | Record permitted fields and limits in the [source register](docs/SOURCE_REGISTER.md), compare authorized rows with dated output and test withdrawal. | Review is free. Licensing or advice may cost money. |
+| 2 | Review a written estimate for a Python web service, persistent managed PostgreSQL and backups. Approve the provider, region and spending limit before creating resources. [Render](https://dashboard.render.com/) is one candidate. | Verify account ownership, selected region, backup policy, spending limits and service health. | Potentially paid. No purchase authorized. |
+| 3 | In the selected provider dashboard, authorize access only to `geeksaumya/worthwait`. Create a separate database and restricted service. Use its secret settings for the values below. Provision the first operator through an interactive host console. | Test migrations, signed sessions, CSRF, logout, database restart and isolated restore. Review redacted logs. | Hosting and storage charges depend on the approved plan. |
+| 4 | After origin verification, sign in to [Netlify](https://app.netlify.com/), authorize this repository only and review the prepared routing configuration for `main`. Confirm the publish directory contains only reviewed assets. Keep automatic public publishing off until approved. | Check the HTTPS address, asset paths, search POST, redirects, session isolation and error responses from a separate client. | Review plan limits before activation. Usage may incur charges. |
+| 5 | Review domain, branding, redistribution license, privacy, retention, contact and applicable terms. Approve the exact release and rollback plan before opening access. | Verify DNS and TLS if used, independent access, monitoring, persistence and the launch checklist. | Domain registration and professional review can be paid. |
 
-## 1. Clean up remote GitHub branches
-**Status:** Done · **Cost:** Free
+## Configuration inventory
 
-All six legacy milestone branches on GitHub were verified as ancestors of `main` (`20f3683`) and deleted after pushing `development`. Only `main` and `development` remain. No direct changes were made to `main`.
+| Setting or authorization | Source and destination |
+| --- | --- |
+| `WORTHWAIT_ENV=production`, `FLASK_DEBUG=0` | Ordinary server settings on the Python host. The host also supplies the listening port. |
+| `DATABASE_URL` | Private PostgreSQL connection string from the database service, stored only on the Python host. Use a different database for tests. |
+| `SECRET_KEY` | Generate a fresh, high-entropy secret for each hosted environment in its secret manager. The application checks a minimum of 32 characters. Never put this value in the browser. |
+| Administrator login | Create interactively with `python -m flask --app app create-admin <username>` in the secured console. Keep the password in the owner's password manager. |
+| GitHub and Netlify | Use the [Netlify GitHub App](https://docs.netlify.com/build/git-workflows/repo-permissions-linking/) to grant repository access. The proposed setup needs no personal GitHub or Netlify token in the application. Never put database secrets in frontend settings. |
+| Retailer or notification credentials | Only after approval of a specific source or delivery provider. Store restricted keys in backend secrets. Manual records do not require a marketplace API token. |
 
----
-
-## 2. Deploy the static preview demo on Netlify
-**Status:** Next action · **Cost:** Free (Netlify Starter tier; paid only if you exceed free usage limits or buy add-ons)
-
-- **What you need to do:**
-  Create or sign into a Netlify account and connect the `geeksaumya/worthwait` repository to deploy `docs/preview`.
-- **Why it is necessary:**
-  Gives you a live, shareable HTTPS URL for the existing interactive preview UI with zero backend cost or risk while we finish connecting and hosting the Flask backend.
-- **Where you need to do it:**
-  `https://app.netlify.com`
-- **Exact instructions:**
-  1. Sign up or log in to Netlify (using your GitHub account is simplest).
-  2. Choose **Add new site → Import an existing project → Deploy with GitHub**.
-  3. Select the `geeksaumya/worthwait` repository.
-  4. Configure:
-     - **Branch to deploy:** `main`
-     - **Base directory:** *(leave blank)*
-     - **Build command:** *(leave blank)*
-     - **Publish directory:** `docs/preview`
-  5. Click **Deploy site**.
-  6. Open the generated `https://...netlify.app` URL on desktop and phone and share the URL here so we can verify it together.
-
----
-
-## 3. Select and create backend hosting + PostgreSQL database
-**Status:** Pending · **Cost:** Free tier options exist (e.g. Render/Neon/Supabase free plans with sleep/storage limits); potentially paid for always-on production hosting
-
-- **What you need to do:**
-  Approve which platform we will use for the Flask/Gunicorn backend and managed PostgreSQL database, then create the account.
-- **Why it is necessary:**
-  WorthWait's real API, admin authentication, migrations, and price history require a persistent Python web server and PostgreSQL database (Netlify only hosts static files cleanly).
-- **Where you need to do it:**
-  Provider dashboard (we will compare exact current free-tier limits together before you sign up).
-- **Exact instructions:**
-  To be provided once we finish Stages 1–3 and compare options together.
-
----
-
-## 4. Configure production environment variables
-**Status:** Pending (#3) · **Cost:** Free
-
-- **What you need to do:**
-  Set the required environment variables directly in the backend hosting dashboard:
-  - `WORTHWAIT_ENV=production`
-  - `DATABASE_URL` (provided by the managed PostgreSQL service)
-  - `SECRET_KEY` (a fresh random string of at least 32 characters)
-- **Why it is necessary:**
-  Keeps credentials out of Git and chat while allowing Flask to connect to PostgreSQL and sign administrator sessions securely.
-- **Where you need to do it:**
-  Backend hosting dashboard → **Environment** settings.
-- **Exact instructions:**
-  To be provided once the hosting provider is selected in Action #3. Never paste the actual values into chat.
-
----
-
-## 5. Optional local hygiene & GitHub branch protection
-**Status:** Anytime · **Cost:** Free
-
-- **What you need to do:**
-  1. Decide whether to delete the obsolete local kickoff prompt file in your project root (or archive it inside `.local/`). Do not commit it.
-  2. Optionally configure a GitHub branch ruleset on `main` requiring CI checks (`preview`, `api`, `audit`) to pass before merging pull requests.
-- **Why it is necessary:**
-  Prevents accidental broken merges to `main` and keeps the working tree free of obsolete untracked files.
-- **Where you need to do it:**
-  Local project root (for the obsolete kickoff file) and `https://github.com/geeksaumya/worthwait/settings/branches` (for rules).
-
----
-
-## 6. Approve real product & price data sources
-**Status:** Pending (before replacing sample data) · **Cost:** Free to review; official APIs/data feeds may be paid
-
-- **What you need to do:**
-  Decide which real data sources to pursue first (manual entry, licensed CSV, or official marketplace APIs) and confirm written reuse permissions before any integration is enabled.
-- **Why it is necessary:**
-  Scraping without permission creates legal and reliability risks. `docs/SOURCE_REGISTER.md` tracks permissions and blocks unknown sources by default.
-- **Where you need to do it:**
-  Discuss and approve here; apply for official API access directly on the respective marketplace developer portal if selected.
-
----
-
-## 7. Pre-launch brand, domain, privacy & legal review
-**Status:** Pending (before public commercial launch) · **Cost:** Paid for a custom domain; potentially paid for qualified legal advice
-
-- **What you need to do:**
-  Check availability of the "WorthWait" name/trademark/domain, decide on a custom domain and open-source/redistribution license, and review privacy/terms disclosures (plus legal/RBI review if real SaveCart transfers are ever pursued).
-- **Why it is necessary:**
-  Protects the public product name, user privacy, and regulatory compliance before opening to real users.
-- **Where you need to do it:**
-  Domain registrar, trademark search, and qualified legal advisor.
+No payment, banking or model-provider credentials are required for the price history application. Provider-specific instructions and costs must be verified again before the corresponding step.

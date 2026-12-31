@@ -1,6 +1,6 @@
 # Architecture decisions
 
-The browser preview remains self-contained. Flask provides static delivery, database readiness, explicit schema migrations, catalogue and history reads, price analysis, seller comparison, protected management and audited manual price recording. The [API reference](API.md) distinguishes running routes from proposed services.
+The browser preview remains self-contained. Flask serves the connected shopper interface and provides static delivery, database readiness, explicit schema migrations, catalogue and history reads, price analysis, seller comparison, protected management and audited manual price recording. The [API reference](API.md) distinguishes running routes from proposed services.
 
 | Decision | Reason and consequence | Revisit when |
 | --- | --- | --- |
@@ -25,4 +25,6 @@ The browser preview remains self-contained. Flask provides static delivery, data
 | 19 · Preserve observation authorship | An optional one-to-one recorder row connects a new observation to the authenticated operator in the same transaction. The existing guarded measurement table and unknown historical actors remain untouched. | Revisit actor types before adding automated collection. |
 | 20 · One public series at a time | Require unambiguous active listing identity and one shipping basis. Use a recording cutoff to keep later backfills out of an ongoing read. Always suppress invalidated measurements and withdrawn sources. | Revisit consistency across requests if immutable exports become necessary. |
 | 21 · Whole-window arithmetic | Stream all matching observations. Integer sums and sums of squares avoid floating-point cancellation and SQL integer overflow. Compare thresholds before rounding. Only history paginates individual points. | Benchmark before adding persisted aggregates or an analytical database. |
-| 22 · Dated seller evidence | Show active listings for one variant in stable order, including missing data. Flag readings older than 24 hours at the cutoff as stale. This provisional demo rule does not verify retailer stock. | Establish source-specific intervals once permitted collection schedules are known. |
+| 22 · Dated seller evidence | Show active listings for one variant in stable order, including missing data. Flag readings older than 24 hours at the cutoff as stale. This provisional freshness rule does not verify retailer stock. | Establish source-specific intervals once permitted collection schedules are known. |
+| 23 · Shared presentation data | Render search and price evidence through the same Flask services as the API. Use local Chart.js for a progressive enhancement and retain exact tabular data. Pasted links stay in POST bodies. | Reassess asynchronous navigation if latency measurements justify the extra state. |
+| 24 · Connected public entry | Keep one Flask application for Jinja rendering, sessions and the API. Plan Netlify routing to the verified origin with a limited set of static files. Do not release the offline fixture catalogue. | Confirm host, cost, header forwarding, cache controls, origin protection, latency and recovery before enabling traffic. |

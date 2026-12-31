@@ -1,5 +1,20 @@
 # Verification
 
+## Connected shopper interface
+
+Verified 31 December 2026 on the connected application at `5761259`. See [the browser commands](../README.md#test-the-browser-flows) and [desktop and phone captures](DESIGN.md#connected-application-captures).
+
+| Check | Result |
+| --- | --- |
+| Python 3.11.13 with SQLite and PostgreSQL 16 | 145 tests passed with both backends enabled. Migrated temporary SQLite files and disposable PostgreSQL schemas covered empty, malformed, unavailable and active records. Schema check found no pending operations. |
+| [Connected HTTP tests](../tests/test_web.py) | Verified explicit fixture guards, placement of untrusted text, URL lookup without outbound requests, security headers, redacted 503 responses, current readings after a protected write, correction and source revocation. |
+| [History calculations](../tests/test_analytics.py) | Repeated highs and lows retain their most recent UTC dates. A 101-point series showed the same extrema across both table pages. A shorter window changed the low date. |
+| [Chrome journeys](../tests/web.browser.cjs) | At 320, 390, 660, 768, 1024 and 1440 CSS pixels, checked empty and populated catalogues, name and URL search, categories, keyboard navigation, seller and shipping filters, chart points and date labels, tab targets and missing observations. Without JavaScript or with the chart library blocked, six dated readings remained available. |
+| Offline regression suite | 12 Node tests passed and six Chrome journeys covered the separate practice screens. |
+| Dependency and privacy checks | Python package consistency passed. The pinned dependency audit and Git history scan found no reported issues. No credentials are needed for local read-only use. |
+
+Review of the 390 px image exposed a split seller label and clipped endpoint markers. The selector now allows the field to shrink while the label stays together. The plot leaves space for whole markers. A repeated navigation timed out under a five-second browser assertion limit despite a successful server response. After increasing that test allowance to 15 seconds, the complete journey passed again. These checks establish functional behavior on emulated viewports. They do not measure production latency, validate real price sources or establish public availability.
+
 ## Price analytics, discount analysis and seller comparisons
 
 Verified on 30 December 2026 using Python 3.11.13, SQLite and a dedicated PostgreSQL 16 instance. The local suite passed 77 tests and explicitly skipped 45 PostgreSQL cases with the server URL unset. With `TEST_POSTGRES_URL` set, all 122 tests passed. The 26 targeted [calculation](../tests/test_analytics.py) and [API](../tests/test_analysis_api.py) cases also passed with warnings treated as errors. The [setup instructions](../README.md#try-it-locally) cover both runs.

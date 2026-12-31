@@ -1,6 +1,6 @@
 # Interface design
 
-Open [the offline prototype](preview/index.html) from a local checkout. It uses fictional products and demo prices. The desktop and phone captures below are from Chrome.
+Open [the offline prototype](preview/index.html) from a local checkout. It uses fictional products and test prices. The desktop and phone captures below are from Chrome.
 
 ## Visual direction
 
@@ -30,7 +30,17 @@ System fonts can map a requested weight to the nearest available face. On system
 | Display / text | Georgia / Helvetica Neue with system fallbacks | Headings and amounts |
 | Layout | 1,320 px catalogue, 580 px review column | One result per row. Chart and statistics share a row on large screens. The latest price leads the stacked phone view. |
 
-## Screen map and captures
+## Connected application captures
+
+| View | Desktop · 1440 px | Phone · 390 px |
+| --- | --- | --- |
+| Fresh catalogue, no products installed | [Search](screenshots/desktop-catalogue.png) | [Search](screenshots/mobile-catalogue.png) |
+| Product list in a disposable test database | [Catalogue](screenshots/desktop-connected-home.png) | [Catalogue](screenshots/mobile-connected-home.png) |
+| Product analysis with synthetic observations | [Chart and comparison](screenshots/desktop-connected-product.png) | [Chart and comparison](screenshots/mobile-connected-product.png) |
+
+The connected interface uses the approved typography, imagery and hourglass. It identifies fictional records when they are present. Search accepts names and exact stored links. Open the dated rows to check the Chart.js plot without relying on color or hover. On small screens the latest recorded price comes before the graph. A stale flag keeps older observations distinct from current availability. Dates beneath the recorded low and high indicate when each price last appeared in this period.
+
+## Offline screen map and captures
 
 | Screen | What to check | Desktop | Phone |
 | --- | --- | --- | --- |
@@ -55,6 +65,6 @@ System fonts can map a requested weight to the nearest available face. On system
 - Detail opens on the chosen seller. Periods end at its latest observed instant. The chart, summary, dated records and discount analysis update together. Changing sellers opens their full history. The comparison always shows each seller’s latest observation. A missing sample has no price. See [calculation rules](DATABASE.md).
 - Tracking and threshold alerts are independent of SaveCart. Saving an alert adds the listing to the watchlist. Removing a bookmark leaves the alert intact. Remove the alert via **Edit alert**. No background delivery occurs.
 - The admin simulation accepts fictional observations in this tab only. No credentials are collected. The catalogue forms illustrate the protected editing surface and are disabled.
-- The optional savings plan starts with a product, then an amount and review. Only confirmation changes the in-memory demo. No delivery address, payment fields, countdown, purchase receipt or false scarcity. The optional price change is a user-triggered demonstration for the mug. It sends no message.
-- A demo budget of ₹10,000 keeps every sample reachable. On reload, allocations, bookmarks and the price change disappear. Production will require user-declared budgets, ownership and durable history. The virtual goal retains its reference seller when another seller is viewed.
+- The optional savings plan starts with a product, then an amount and review. Only confirmation changes the in-memory exercise. No delivery address, payment fields, countdown, purchase receipt or false scarcity. The optional price change is a user-triggered demonstration for the mug. It sends no message.
+- A virtual budget of ₹10,000 keeps every sample reachable. On reload, allocations, bookmarks and the price change disappear. Production will require user-declared budgets, ownership and durable history. The virtual goal retains its reference seller when another seller is viewed.
 - Use descriptive text alongside colors. Provide keyboard-accessible buttons, a skip link, visible focus, inline validation and dated table alternatives. Respect reduced motion. Real-device testing, screen reader testing and a complete accessibility audit remain outstanding.

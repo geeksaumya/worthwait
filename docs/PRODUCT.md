@@ -10,11 +10,13 @@ WorthWait is a **smart price history and product analysis platform**. It helps a
 4. Compare the reduction from MRP with the difference from the historical mean. An advertised reduction alone says little about the usual price.
 5. Track a listing or set a target. Optionally open SaveCart for a virtual goal.
 
-The [interactive preview](../README.md) uses fictional products, sellers and prices. Local admin input illustrates how timestamps and sources affect the analysis. All preview changes reset on reload. The separate [catalogue API](API.md) persists products, sellers and synthetic manual observations through authenticated administrator requests. Public history displays each recorded price with source and UTC timestamps. The [analysis endpoints](API.md#price-analysis-and-seller-comparison) use the full selected window and keep each seller’s evidence separate. Invalidated entries stay in the private audit record. It has no external data collection, notification delivery or forecast.
+The [local application](../README.md) reads the configured catalogue. A fresh installation has no products or price history. Tracking and targets in the connected interface are confined to one tab. Separate offline exercises use fictional values and reset on reload. The [catalogue API](API.md) persists products, sellers and synthetic manual observations through authenticated administrator requests. Public history displays each recorded price with source and UTC timestamps. The [analysis endpoints](API.md#price-analysis-and-seller-comparison) use the full selected window and keep each seller’s evidence separate. Invalidated entries stay in the private audit record. It has no external data collection, notification delivery or forecast.
 
 ## Evidence and limits
 
-A displayed MRP can be unreliable. WorthWait shows its percentage reduction separately from the seller’s observed history. It withholds a historical description below five observations. Missing prices, readings over 24 hours old at the recording cutoff and uncertain stock are excluded from comparison eligibility. This initial freshness rule is for the fictional demo.
+The low and high show the latest UTC date each amount was observed in the selected seller and period. These are recorded observations only.
+
+A displayed MRP can be unreliable. WorthWait shows its percentage reduction separately from the seller’s observed history. It withholds a historical description below five observations. Missing prices, readings over 24 hours old at the recording cutoff and uncertain stock are excluded from comparison eligibility. This initial freshness rule is for the test catalogue.
 
 Manual observations and validated CSV imports precede automated sources. Real collection requires documented permission. Missing observations stay missing. Forecasts require an evaluated model on sufficient comparable observations. See [data design](DATABASE.md) and [source register](SOURCE_REGISTER.md).
 

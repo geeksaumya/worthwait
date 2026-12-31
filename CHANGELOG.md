@@ -5,7 +5,7 @@ All notable changes to WorthWait are recorded here in reverse chronological orde
 ## Unreleased (on `development`)
 
 ### Added
-- `PRODUCTION_ROADMAP.md` — consolidated public status tracker distinguishing working code, static demos, in-progress work, and gated/future features.
+- `PRODUCTION_ROADMAP.md` — consolidated public status tracker distinguishing working code, offline examples, in-progress work, and gated/future features.
 - `MANUAL_ACTIONS.md` — prioritised checklist for owner-managed accounts, approvals, environment configuration, and launch tasks.
 - `CHANGELOG.md` — public chronological record of project changes.
 - Updated `README.md` with links to the roadmap, manual actions checklist, and changelog.
@@ -13,11 +13,15 @@ All notable changes to WorthWait are recorded here in reverse chronological orde
 ### Changed (`018fce3`)
 - Removed tool-specific branding from `README.md` while keeping the honest AI-assisted project disclosure.
 - Updated `.github/workflows/ci.yml` branch triggers to `[main, development]` on `push` and `pull_request`.
-- Removed the obsolete local kickoff filename entry from `.gitignore`.
+- Removed the old filename-specific ignore rule. A generic local-only rule now keeps kickoff notes private.
 - Renamed the active local development branch to `development` and removed merged local milestone branches (`main` remains at `20f3683`).
 
-### Work in progress (uncommitted on `development`)
-- Local Jinja templates, browse helpers, static assets, Chart.js vendor files, and browser tests connecting shopper views to existing Flask services. Not yet reviewed, tested, or committed.
+### Connected application · 31 December 2026 (`5761259`)
+- Added Flask/Jinja search, category and order filters, exact stored-link redirects, seller-specific charts, accessible observation tables, dates for recorded highs and lows, period and shipping controls, summary statistics and discount analysis.
+- Added tab-local listing tracking and price targets. Automated notifications and account persistence remain unavailable.
+- Separated the ordinary empty catalogue from optional synthetic fixtures. Production configuration blocks synthetic stores and the standalone practice pages.
+- Added browser CI, SQLite and PostgreSQL route tests and updated [desktop and mobile captures](docs/DESIGN.md). The [verification report](docs/TESTING.md) describes the completed checks.
+- Revised [release sequencing](PRODUCTION_ROADMAP.md) and [operator actions](MANUAL_ACTIONS.md) to target the connected application. No hosting resources were provisioned.
 
 ---
 
@@ -31,7 +35,7 @@ All notable changes to WorthWait are recorded here in reverse chronological orde
 
 ### Manual price observations & public history (`17708f3`, 18 December 2026)
 - Added migration `0003_observation_recorders` to record operator attribution atomically without altering existing guarded observation rows.
-- Added CLI `init-demo-source` to configure synthetic manual sources explicitly.
+- Added an operator CLI to configure synthetic manual sources explicitly.
 - Added authenticated `POST /api/v1/admin/prices`, `GET /api/v1/admin/prices/{id}`, `DELETE /api/v1/admin/prices/{id}` (audited invalidation), and public chronological `GET /api/v1/products/{id}/prices`.
 - Enforced exact INR paise arithmetic, UTC offsets, duplicate vs conflict detection (409), and private audit metadata.
 
