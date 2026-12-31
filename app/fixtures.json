@@ -1,0 +1,166 @@
+[
+  {
+    "id": "headphones",
+    "name": "Studio headphones",
+    "brand": "Forma",
+    "category": "Audio",
+    "variant": "Ivory · Over-ear",
+    "stores": [
+      {
+        "id": "headphones",
+        "seller": "Echo Room",
+        "url": "https://echo-room.example/headphones",
+        "first": "2026-11-01T10:00:00.000Z",
+        "mrp": 349900,
+        "prices": [
+          289900,
+          259900,
+          259900,
+          269900,
+          249900,
+          229900
+        ]
+      },
+      {
+        "id": "headphones-2",
+        "seller": "North Lane",
+        "url": "https://north-lane.example/headphones",
+        "first": "2026-11-01T08:00:00.000Z",
+        "mrp": 349900,
+        "prices": [
+          269900,
+          269900,
+          254900,
+          259900,
+          249900,
+          239900
+        ]
+      }
+    ]
+  },
+  {
+    "id": "mug",
+    "name": "Speckled mug",
+    "brand": "Umber",
+    "category": "Home",
+    "variant": "Terracotta · 350 ml",
+    "stores": [
+      {
+        "id": "mug",
+        "seller": "Clay House",
+        "url": "https://clay-house.example/mug",
+        "first": "2026-11-01T10:00:00.000Z",
+        "mrp": 45000,
+        "prices": [
+          35000,
+          34000,
+          36000,
+          32900,
+          31900,
+          30000
+        ]
+      },
+      {
+        "id": "mug-2",
+        "seller": "North Lane",
+        "url": "https://north-lane.example/mug",
+        "first": "2026-11-01T08:00:00.000Z",
+        "mrp": 45000,
+        "prices": [
+          32500,
+          35000,
+          31000,
+          32000,
+          30500,
+          31500
+        ]
+      },
+      {
+        "id": "mug-3",
+        "seller": "Studio Oak",
+        "url": "https://studio-oak.example/mug",
+        "first": null,
+        "mrp": null,
+        "prices": []
+      }
+    ]
+  },
+  {
+    "id": "tote",
+    "name": "Market tote",
+    "brand": "Fold",
+    "category": "Bags",
+    "variant": "Oxblood · 16 L",
+    "stores": [
+      {
+        "id": "tote",
+        "seller": "Field Goods",
+        "url": "https://field-goods.example/tote",
+        "first": "2026-11-01T10:00:00.000Z",
+        "mrp": 120000,
+        "prices": [
+          95000,
+          87500,
+          84900,
+          89900,
+          89900,
+          85000
+        ]
+      },
+      {
+        "id": "tote-2",
+        "seller": "North Lane",
+        "url": "https://north-lane.example/tote",
+        "first": "2026-11-01T08:00:00.000Z",
+        "mrp": 120000,
+        "prices": [
+          94000,
+          93000,
+          87000,
+          91500,
+          84000,
+          82500
+        ]
+      }
+    ]
+  },
+  {
+    "id": "camera",
+    "name": "Pocket camera",
+    "brand": "Lumen",
+    "category": "Cameras",
+    "variant": "Black · 35 mm",
+    "stores": [
+      {
+        "id": "camera",
+        "seller": "Still Studio",
+        "url": "https://still-studio.example/camera",
+        "first": "2026-11-01T10:00:00.000Z",
+        "mrp": 499900,
+        "prices": [
+          420000,
+          429900,
+          419900,
+          399900,
+          409900,
+          389900
+        ]
+      },
+      {
+        "id": "camera-2",
+        "seller": "North Lane",
+        "url": "https://north-lane.example/camera",
+        "first": "2026-11-01T08:00:00.000Z",
+        "mrp": 499900,
+        "prices": [
+          419900,
+          409900,
+          415000,
+          389900,
+          385000,
+          395000
+        ]
+      }
+    ]
+  }
+]

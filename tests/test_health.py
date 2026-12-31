@@ -87,7 +87,7 @@ def test_preview_is_served_without_database_or_private_files(app, monkeypatch):
         monkeypatch.setattr(db.engine, "connect", unexpected_connection)
 
     client = app.test_client()
-    with client.get("/", follow_redirects=True) as page:
+    with client.get("/preview/index.html") as page:
         assert page.status_code == 200
         assert page.request.path == "/preview/index.html"
         assert b"WorthWait" in page.data

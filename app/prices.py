@@ -7,10 +7,10 @@ from sqlalchemy.exc import IntegrityError
 from werkzeug.exceptions import Conflict, Forbidden, NotFound
 
 from .database import db
-from .demo_source import source_reference
 from .models import Listing, ObservationRecorder, PriceObservation, Product, Seller, Source, Variant
 from .models.common import utc_now
 from .price_input import measurement
+from .synthetic_source import source_reference
 from .validation import InvalidInput, identifier, text
 
 

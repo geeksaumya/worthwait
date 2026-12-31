@@ -43,6 +43,7 @@ test-results/
 
 # Internal planning, operating instructions and personal notes
 AGENTS.md
+/START_*.md
 PRODUCTION.md
 ORIGINAL_POC.md
 TODO.md

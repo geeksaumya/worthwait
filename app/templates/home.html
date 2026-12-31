@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% from "helpers.html" import icon, artwork, watch, percent with context %}
+{% macro results(category=category, order=order, page=1) -%}
+  {{ url_for('web.home', search=term or none, category=category or none, order=order if order == 'added' else none, page=page if page > 1 else none, _anchor='catalogue') }}
+{%- endmacro %}
+{% block body %}
+<section class="hero">
+  <div class="hero-inner">
+    <div class="intro">
+      <h1>Check a product’s<br><em>price history.</em></h1>
+      <p>Compare sellers and see how the latest price measures up.</p>
+      <form role="search" id="search" action="/search" method="post">
+        {{ icon('search') }}
+        <input aria-label="Product name or retailer URL" name="search" type="search" autocomplete="off"
+               placeholder="Product name or retailer URL" maxlength="2048" value="{{ term }}">
+        {% if category %}<input type="hidden" name="category" value="{{ category }}">{% endif %}
+        <button class="primary">Search {{ icon('arrow') }}</button>
+      </form>
+      {% if example %}
+      <div class="try">Try <button type="button" data-example="{{ example }}" hidden>a sample retailer link</button><span data-or hidden> or </span>searching by product name.</div>
+      {% else %}
+      <div class="try">Retailer links match products already in the catalogue.</div>
+      {% endif %}
+    </div>
+    <div class="scene" aria-hidden="true">
+      <img src="/preview/images/hero.webp" alt="" fetchpriority="high" width="1536" height="1024">
+    </div>
+  </div>
+</section>
+<section class="wrap collection" aria-labelledby="catalogue">
+  <div class="toolbar">
+    <h2 id="catalogue" tabindex="-1">{% if term %}Results for “{{ term }}”{% elif order == 'added' %}Recently added{% else %}Recent prices{% endif %}</h2>
+    {% if categories %}<div class="filters" role="group" aria-label="Category">
+      {% for value in [''] + categories %}
+      <a href="{{ results(category=value) }}" {% if category|lower == value|lower %}aria-current="true"{% endif %}>{{ value or 'All' }}</a>
+      {% endfor %}
+    </div>{% endif %}
+  </div>
+  {% if categories %}
+  <div class="between muted">
+    <p>Recorded prices · Excludes shipping · Change since previous reading</p>
+    <a class="switch" href="{{ results(order='recent' if order == 'added' else 'added') }}">{{ 'Recent prices' if order == 'added' else 'Recently added' }} {{ icon('arrow') }}</a>
+  </div>
+  {% endif %}
+  <div class="cards">
+    {% for item in cards %}
+    <article class="card">
+      <a href="{{ url_for('web.detail', product_id=item.product.id, listing_id=item.listing_id) }}">
+        {{ artwork(item.product) }}
+        <div><h3>{{ item.product.name }}</h3>
+          <span class="muted">{{ item.seller or 'No recorded seller' }} · {{ item.product.category }}</span>
+        </div>
+        {% if item.price %}
+        <div class="observed">{{ item.observed|dated('%d %b %Y') }}
+          <span class="muted">{{ item.readings }} reading{{ 's' if item.readings != 1 }} · {{ item.freshness }}</span>
+        </div>
+        <div class="spark">
+          {% if item.spark %}
+          <svg class="trend" aria-hidden="true" viewBox="-2 -6 104 112" preserveAspectRatio="none">
+            <polyline points="{{ item.spark }}" stroke="currentColor" fill="none" stroke-width="1.6" vector-effect="non-scaling-stroke"/>
+          </svg>
+          {% endif %}
+        </div>
+        <div class="price-cell"><strong>{{ item.price|money }}</strong>
+          <span class="muted">{{ percent(item.change, true) if item.change is not none else 'First price' }}</span>
+          <span class="compact muted">{{ item.observed|dated('%d %b') }} · {{ item.freshness }}</span>
+        </div>
+        {% else %}<span class="price-cell muted">No price yet</span>{% endif %}
+      </a>
+      {% if item.listing_id %}{{ watch(item.product, item.listing_id) }}{% endif %}
+    </article>
+    {% else %}
+    <div class="empty">
+      {% if term or category or page > 1 %}<h3>No matching products</h3><p>Try another name or category.</p>
+        <a class="secondary" href="/#catalogue">Clear filters</a>
+      {% else %}<h3>No products yet</h3><p>Products will appear here as verified listings are added.</p>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% if page > 1 %}<a class="secondary" href="{{ results(page=page-1) }}">Previous page</a>{% endif %}
+  {% if more %}<a class="secondary" href="{{ results(page=page+1) }}">Next page</a>{% endif %}
+</section>
+{% endblock %}

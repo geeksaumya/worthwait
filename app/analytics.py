@@ -41,6 +41,8 @@ class PriceSummary:
     sum_squares: int = 0
     low: int | None = None
     high: int | None = None
+    low_at: datetime | None = None
+    high_at: datetime | None = None
     previous: int | None = None
     current: int | None = None
     first_at: datetime | None = None
@@ -58,8 +60,11 @@ class PriceSummary:
             self.first_at = observed_at
         self.last_at = observed_at
         self.previous, self.current = self.current, paise
-        self.low = paise if self.low is None else min(self.low, paise)
-        self.high = paise if self.high is None else max(self.high, paise)
+        # Chronological input lets the latest occurrence win on equal amounts.
+        if self.low is None or paise <= self.low:
+            self.low, self.low_at = paise, observed_at
+        if self.high is None or paise >= self.high:
+            self.high, self.high_at = paise, observed_at
         self.count += 1
         self.total += paise
         self.sum_squares += paise * paise

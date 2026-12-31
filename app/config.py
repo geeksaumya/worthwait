@@ -45,6 +45,7 @@ def settings() -> dict:
     if postgres:
         options.update(pool_pre_ping=True, pool_timeout=5, connect_args={"connect_timeout": 5})
     return {
+        "WORTHWAIT_ENV": environment,
         "SECRET_KEY": secret,
         "DEBUG": False,
         "MAX_CONTENT_LENGTH": 32 * 1024,

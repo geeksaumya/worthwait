@@ -1,8 +1,9 @@
-"""Explicitly provision a fictional manual source on a dedicated demo database."""
+"""Explicitly provision a fictional manual source on a dedicated test database."""
 
 import re
 
 import click
+from flask import current_app
 from flask.cli import with_appcontext
 from sqlalchemy import select
 
@@ -17,11 +18,13 @@ def source_reference(value):
     return value
 
 
-@click.command("init-demo-source")
+@click.command("init-test-source")
 @click.argument("reference")
 @with_appcontext
-def init_demo_source(reference):
+def init_test_source(reference):
     """Designate a store as synthetic and add a fictional manual source."""
+    if current_app.config["WORTHWAIT_ENV"] == "production":
+        raise click.ClickException("Synthetic sources are disabled in production.")
     try:
         source_reference(reference)
     except InvalidInput as error:
@@ -31,7 +34,7 @@ def init_demo_source(reference):
         dataset = Dataset(kind="synthetic")
         db.session.add(dataset)
     elif dataset.kind != "synthetic":
-        raise click.ClickException("Refusing to configure a demo source on a real dataset.")
+        raise click.ClickException("Refusing to configure a synthetic source on a real dataset.")
 
     matches = db.session.scalars(select(Source).filter_by(reference=reference)).all()
     if matches:

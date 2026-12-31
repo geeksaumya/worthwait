@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% from "helpers.html" import icon, artwork, watch, percent with context %}
+{% macro detail(id=listing.id, period=days, shipping=basis, page=1) -%}
+  {{ url_for('web.detail', product_id=product.id, listing_id=id, days=period, basis=shipping if shipping == 'including_shipping' else none, page=page if page > 1 else none) }}
+{%- endmacro %}
+{% block title %}{{ product.name }}{% endblock %}
+{% block scripts %}
+  {% if history and history.observations %}
+  <script src="/static/vendor/chart.umd.min.js" defer></script>
+  <script src="/static/history.js" defer></script>
+  {% endif %}
+{% endblock %}
+{% block body %}
+<div class="wrap page analysis">
+  <a class="back" href="/#catalogue">{{ icon('back') }} Back to search</a>
+  <div class="identity">
+    {{ artwork(product) }}
+    <div class="name">
+      <span class="eyebrow">{% if product.brand %}{{ product.brand }} · {% endif %}{{ product.category }}</span>
+      <h1>{{ product.name }}</h1>
+      {% if variant %}<p>{{ variant.variant_key }}</p>{% endif %}
+    </div>
+    {% if listing %}
+    <form class="picker" method="get">
+      <label><span>Seller</span>
+        <select name="listing_id" id="seller">
+          {% for offer in sellers %}
+          <option value="{{ offer.listing_id }}" {% if offer.listing_id == listing.id %}selected{% endif %}>{{ offer.seller_name }}{% if sellers|selectattr('seller_name','equalto',offer.seller_name)|list|length > 1 %} · {{ offer.seller_sku }}{% endif %}</option>
+          {% endfor %}
+        </select>
+      </label>
+      {% if days %}<input type="hidden" name="days" value="{{ days }}">{% endif %}
+      <input type="hidden" name="basis" value="{{ basis }}">
+      <button class="secondary">View seller</button>
+    </form>
+    {% endif %}
+  </div>
+  {% if product.description or (variant and variant.attributes) %}
+    <details><summary>Product details</summary>
+      <p>{{ product.description or '' }}</p>
+      {% if variant %}{% for key, value in variant.attributes.items() %}<p>{{ key }} · {{ value }}</p>{% endfor %}{% endif %}
+    </details>
+  {% endif %}
+  {% if product.variants|length > 1 %}
+  <div class="filters" role="group" aria-label="Variant">
+    {% for option in product.variants %}
+    <a href="{{ url_for('web.detail', product_id=product.id, variant_id=option.id, basis=basis, days=days) }}"
+       {% if variant.id == option.id %}aria-current="true"{% endif %}>{{ option.variant_key }}</a>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if not listing %}
+    <div class="empty"><h2>No active sellers</h2><p>Price history will appear when this variant has an active listing.</p></div>
+  {% else %}
+    {% set last = coverage.latest %}
+    {% set count = coverage.observation_count %}
+    {% set excluding = basis == 'excluding_shipping' %}
+    <div class="between byline muted">
+      <p>{% if last %}Last observed {{ last.observed_at|dated }} UTC · {{ last.source_type|capitalize }} · {{ last.source_reference or 'Unlabelled source' }} · {{ last.availability|replace('_',' ') }} · <strong class="freshness">{{ coverage.freshness|capitalize }}</strong>{% else %}No observations yet{% endif %}</p>
+      <span>{{ 'Excludes' if excluding else 'Includes' }} shipping · <a class="switch" href="{{ detail(shipping='including_shipping' if excluding else 'excluding_shipping') }}">{{ 'Include' if excluding else 'Exclude' }} shipping</a></span>
+    </div>
+    <div class="columns">
+      {% include "history.html" %}
+      {% if last %}
+      <aside class="numbers" aria-label="Price statistics">
+        <div class="headline-price">
+          <span class="eyebrow">Current recorded price</span>
+          <div class="latest">{{ stats.current_price|money }}</div>
+          <p class="delta">{% if stats.previous_price is not none %}
+            {{ '+' if stats.price_change > 0 }}{{ stats.price_change|money }} ({{ percent(stats.percentage_change, true) }}) from {{ stats.previous_price|money }}
+          {% else %}No previous price in this period{% endif %}</p>
+        </div>
+        <div class="distribution">
+          <dl>
+            <div><dt>Minimum</dt><dd>{{ stats.minimum_price|money }}
+              <time datetime="{{ low_at.isoformat() }}">{{ low_at|dated('%d %b %Y') }}</time>
+            </dd></div>
+            <div><dt>Maximum</dt><dd>{{ stats.maximum_price|money }}
+              <time datetime="{{ high_at.isoformat() }}">{{ high_at|dated('%d %b %Y') }}</time>
+            </dd></div>
+            <div><dt>Average</dt><dd>{{ stats.average_price|money }}</dd></div>
+            <div><dt>Volatility</dt><dd>{{ percent(stats.volatility_percent) }}</dd></div>
+          </dl>
+          <p class="muted">Volatility measures how far prices vary around their average.</p>
+        </div>
+      </aside>
+      {% endif %}
+    </div>
+    <div class="columns">
+      <section class="sellers">
+        <h2>Compare sellers</h2>
+        <p class="muted">Same variant · INR {{ basis|replace('_',' ') }} · Stale after {{ coverage.stale_after_hours }} hours</p>
+        {% for offer in sellers %}
+        {% set reading = offer.latest %}
+        <div class="seller-row">
+          <div><h3>{{ offer.seller_name }}</h3>
+            <div class="muted">{% if reading %}{{ reading.source_reference or reading.source_type }} · {{ reading.observed_at|dated }} UTC{% else %}No observations{% endif %}</div>
+          </div>
+          <div>{{ reading.price|money if reading else '—' }}<div class="muted">{{ reading.availability|replace('_',' ')|capitalize if reading else 'Unknown' }}{% if reading %} · {{ offer.freshness }}{% endif %}</div></div>
+          {% if offer.listing_id == listing.id %}<span class="selected">Selected</span>
+          {% else %}<a href="{{ detail(id=offer.listing_id) }}" aria-label="View {{ offer.seller_name }} history">View history</a>{% endif %}
+        </div>
+        {% endfor %}
+      </section>
+      {% if last %}{% include "discount.html" %}{% endif %}
+    </div>
+    <div class="follow">
+      <div><h2>Follow this price</h2>
+        <p class="muted">{{ listing.seller.name }} · This tab only · No notifications sent</p>
+      </div>
+      {{ watch(product, listing.id, basis, true) }}
+      <button class="primary" id="alert" aria-controls="target-form" aria-expanded="false" hidden>Set price alert {{ icon('arrow') }}</button>
+      <noscript>Enable JavaScript for temporary tracking.</noscript>
+    </div>
+    <form id="target-form" class="narrow" hidden>
+      <label for="target">Target price (₹)</label>
+      <input id="target" inputmode="decimal" maxlength="10" autocomplete="off" required aria-describedby="hint">
+      <p id="hint" class="muted">Save a target in this tab. Open Alerts to compare it with the latest in-stock sample for this seller and shipping basis.</p>
+      <button class="primary">Save alert</button>
+      <button class="secondary" type="button" id="remove" hidden>Remove alert</button>
+    </form>
+    <p class="muted">Price prediction unavailable. Forecasts require verified history and a tested model.</p>
+    {% if synthetic %}
+    <div class="optional">
+      <span>Virtual savings · No purchase or money transfer</span>
+      <a href="/preview/index.html#{{ 'save/' + sample if sample else 'savecart' }}">{{ 'Plan in SaveCart' if sample else 'Explore SaveCart' }}</a>
+    </div>
+    {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

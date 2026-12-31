@@ -83,7 +83,8 @@ def history(product_id, selectors, query, page, per_page):
     }
 
 
-def analyze(product_id, selectors, query, *, discount=False):
+def summarize(product_id, selectors, query):
+    """Read a series once for pages that display both statistics and a verdict."""
     cutoff = recording_cutoff(query)
     context, statement = series(product_id, selectors, query, cutoff)
     summary = PriceSummary()
@@ -103,9 +104,12 @@ def analyze(product_id, selectors, query, *, discount=False):
         "freshness": freshness(summary.last_at, cutoff),
         "stale_after_hours": STALE_AFTER_HOURS,
     }
-    if discount:
-        return context | coverage | summary.discount(latest.mrp_paise if latest else None)
-    return context | coverage | summary.statistics()
+    return context | coverage, summary, latest.mrp_paise if latest else None
+
+
+def analyze(product_id, selectors, query, *, discount=False):
+    context, summary, mrp = summarize(product_id, selectors, query)
+    return context | (summary.discount(mrp) if discount else summary.statistics())
 
 
 def _variant(product_id, variant_id):

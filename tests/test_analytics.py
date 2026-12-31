@@ -33,6 +33,15 @@ def test_preview_mug_statistics_and_evidence():
     assert analysis["method"] == "heuristic"
 
 
+def test_observed_extremes_keep_the_latest_date_of_each_price():
+    assert summarize().low_at is None and summarize().high_at is None
+    flat = summarize(900, 900)
+    assert flat.low_at == flat.high_at == FIRST + timedelta(days=7)
+    series = summarize(900, 1100, 900, 1100, 1000)
+    assert series.low_at == FIRST + timedelta(days=14)
+    assert series.high_at == FIRST + timedelta(days=21)
+
+
 def test_empty_single_flat_and_zero_baseline():
     empty = summarize()
     assert all(value is None for value in empty.statistics().values())

@@ -60,7 +60,7 @@ function reviewCsv(text, listings, parseMoney) {
   const [header, ...lines] = text.replace(/^\uFEFF/, "").replace(/\r?\n$/, "").split(/\r?\n/);
   if (header !== csvHeader) return invalid("Use the exact seven headings in the sample.");
   if (!lines.length || lines.length > 100) return invalid("Provide 1 to 100 rows.");
-  // Intentionally narrow demo format. Reject quoting instead of misreading escaped commas.
+  // Intentionally narrow practice format. Reject quoting instead of misreading escaped commas.
   if (text.includes('"')) return invalid("Use plain, unquoted fields in this preview.");
   return checkRows(lines.map(line => line.split(",").map(value => value.trim())), listings, parseMoney, "CSV");
 }

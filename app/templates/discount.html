@@ -1,0 +1,18 @@
+<section class="discount">
+  <h2>Discount analysis</h2>
+  <p class="muted">{{ count }} observation{{ 's' if count != 1 }} · {{ coverage.history_days }} days</p>
+  <h3>{{ discount.status|replace('_',' ')|capitalize }}</h3>
+  <p>{% set claimed = discount.claimed_discount_percent %}
+    {% if claimed is none %}No usable MRP was recorded.
+    {% else %}The recorded price is {{ claimed|abs }}% {{ 'above' if claimed < 0 else 'off' }} the listed MRP of {{ discount.mrp|money }}.{% endif %}
+    {{ discount.message }}
+    {% set gap = discount.difference_from_average_percent %}
+    {% if discount.status != 'insufficient_history' and gap is not none %}
+      The price {{ 'matches the average' if gap == 0 else 'is %s%% %s the average'|format(gap|abs, 'above' if gap > 0 else 'below') }} for this seller.
+    {% endif %}
+  </p>
+  <details><summary>How we assess discounts</summary>
+    <p>With five or more observations we check first for prices within 2% of the low, then for a gap within 5% of the average. {{ discount.limitation }}</p>
+    <p>Each reading counts equally. Volatility is the population standard deviation divided by the mean, expressed as a percentage.</p>
+  </details>
+</section>

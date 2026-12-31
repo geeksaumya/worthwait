@@ -17,7 +17,7 @@ const money = paise => "₹" + (paise / 100).toLocaleString("en-IN", {
 const price = product => product.points.at(-1)?.price;
 const allocated = product => entries.reduce((sum, item) =>
   item.product === product ? sum + item.amount : sum, 0);
-const available = () => demoBudget - entries.reduce((sum, item) => sum + item.amount, 0);
+const available = () => virtualBudget - entries.reduce((sum, item) => sum + item.amount, 0);
 const limit = product => Math.min(available(), position(allocated(product), price(product)).shortfall);
 const disclosure = `<p class="notice"><strong>Virtual savings only.</strong> No money moves.
   No bank balance is checked. Nothing is bought, ordered or delivered.</p>`;
@@ -148,7 +148,7 @@ function save(product) {
       <label for="amount">Amount to set aside (₹)</label>
       <input id="amount" inputmode="decimal" autocomplete="off" maxlength="10"
         value="${amount / 100}" aria-describedby="hint error">
-      <p class="muted" id="hint">Up to ${money(max)} for this goal · ${money(available())} available in your demo budget</p>
+      <p class="muted" id="hint">Up to ${money(max)} for this goal · ${money(available())} available in your virtual budget</p>
       <p id="error" role="alert"></p>
       ${disclosure}
       <button class="primary">Review savings ${icon("arrow")}</button>
@@ -164,7 +164,7 @@ function review() {
     <dl class="summary">
       <div><dt>Amount to set aside</dt><dd>${money(amount)}</dd></div>
       <div><dt>Goal after confirmation</dt><dd>${money(allocated(product) + amount)} of ${money(price(product))}</dd></div>
-      <div><dt>Demo budget left</dt><dd>${money(available() - amount)}</dd></div>
+      <div><dt>Virtual budget left</dt><dd>${money(available() - amount)}</dd></div>
     </dl>${disclosure}
     <button class="primary" data-action="confirm">Confirm virtual savings</button>
     <a class="secondary" href="#save/${product.id}">Edit</a>
@@ -183,7 +183,7 @@ function dropExample(product) {
   }
   if (product.points.at(-1).source !== "Scenario") return "";
   const {shortfall, remainder} = position(allocated(product), price(product));
-  return `<div class="notice drop" role="status"><strong>Demo price drop · ₹300 → ₹199</strong>
+  return `<div class="notice drop" role="status"><strong>Simulated price drop · ₹300 → ₹199</strong>
     <p>Clay House · 13 Dec 2026 · Excludes shipping</p>
     <p>${shortfall ? `${money(shortfall)} still needed` : `Potential remainder of ${money(remainder)}`}
     if you buy separately at ₹199. Your virtual allocation is unchanged.</p></div>`;
@@ -218,7 +218,7 @@ function collection(view) {
     body = entries.slice().reverse().map((entry,i) => productLine(entry.product,
       `Entry ${entries.length-i} · ${money(entry.amount)} added to virtual goal · ${entry.product.seller}`)).join("");
   } else {
-    body = `<p>${money(available())} of ${money(demoBudget)} available in your virtual budget</p>` +
+    body = `<p>${money(available())} of ${money(virtualBudget)} available in your virtual budget</p>` +
       goals.map(product => `<section class="goal">
         ${productLine(product, `${money(allocated(product))} set aside · ${money(price(product))} latest sample · ${product.seller}`)}
         <progress aria-label="${product.name} goal" max="${price(product)}" value="${Math.min(allocated(product), price(product))}"></progress>
@@ -260,7 +260,7 @@ function render() {
     if (link.hash === "#" + (tabs[current] || current)) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
-  document.title = main.querySelector("h1").innerText.replace(/\n/g, " ") + " · WorthWait demo";
+  document.title = main.querySelector("h1").innerText.replace(/\n/g, " ") + " · WorthWait · Synthetic data";
   main.focus({preventScroll: true});
   window.scrollTo(0, 0);
 }

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcf9f4">
+  <title>{% block title %}Price history{% endblock %} · WorthWait</title>
+  <link rel="icon" href="/preview/mark.svg">
+  <link rel="stylesheet" href="/preview/style.css">
+  <link rel="stylesheet" href="/static/web.css">
+  <script src="/static/web.js" defer></script>
+  {% block scripts %}{% endblock %}
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header>
+    <div class="wrap mast">
+      <a class="brand" href="/"><img src="/preview/mark.svg" alt="" width="35" height="38">WorthWait</a>
+      <nav aria-label="Main">
+        {% for path, label in [('/', 'Explore'),('/watchlist','Watchlist'),('/alerts','Alerts')] %}
+        <a href="{{ path }}" {% if request.path == path or (path == '/' and request.endpoint == 'web.detail') %}aria-current="page"{% endif %}>{{ label }}</a>
+        {% endfor %}
+        {% if synthetic %}<a href="/preview/index.html#savecart">SaveCart</a>{% endif %}
+      </nav>
+      <span class="data-label">{{ 'Synthetic data' if synthetic else 'Price history' }}</span>
+    </div>
+  </header>
+  <main id="content" tabindex="-1">{% block body %}{% endblock %}</main>
+  <div role="status" id="status"></div>
+  <footer class="wrap">
+    <span>{% if synthetic %}Synthetic prices · {% endif %}Illustrative imagery · Watchlist and alerts stay in this tab.</span>
+    {% if synthetic %}<a href="/preview/index.html#admin">Practice data entry</a>{% endif %}
+  </footer>
+</body>
+</html>

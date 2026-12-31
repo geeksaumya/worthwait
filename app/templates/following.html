@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Alerts' if alerts else 'Watchlist' }}{% endblock %}
+{% block body %}
+<section class="wrap page narrow">
+  <span class="eyebrow">This tab only</span>
+  <h1>{{ 'Alerts' if alerts else 'Watchlist' }}</h1>
+  <p>Saved in this tab only. Prices refresh when you open this page. No notifications are sent.</p>
+  <div id="following" data-kind="{{ 'alerts' if alerts else 'watchlist' }}" aria-live="polite">
+    <noscript>Enable JavaScript to use temporary tracking.</noscript>
+  </div>
+  <a class="back" href="/#catalogue">Explore products</a>
+</section>
+{% endblock %}

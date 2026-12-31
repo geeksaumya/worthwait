@@ -14,7 +14,7 @@ const products = [
 ];
 
 const dates = ["1 Nov", "8 Nov", "15 Nov", "22 Nov", "29 Nov", "6 Dec", "13 Dec"];
-const demoBudget = 1000000;
+const virtualBudget = 1000000;
 
 function parsePaise(value) {
   const match = /^(\d{1,7})(?:\.(\d{1,2}))?$/.exec(value.trim());

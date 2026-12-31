@@ -1,0 +1,45 @@
+<section class="chart" aria-label="Price history">
+  <div class="toolbar">
+    <h2>Price history</h2>
+    <div class="filters" role="group" aria-label="History period">
+      {% for period, label in periods.items() %}
+      <a href="{{ detail(period=period) }}" {% if period == days %}aria-current="true"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </div>
+  </div>
+  {% if history.observations %}
+    <div class="legend"><span>{{ listing.seller.name }}</span>{% if count > 1 %}<span>Average</span>{% endif %}</div>
+    <div class="canvas" hidden>
+      <canvas role="img" aria-label="Recorded prices for {{ listing.seller.name }}. See dated prices below."
+              data-mean="{{ stats.average_price }}" data-count="{{ count }}"></canvas>
+    </div>
+    <p class="muted" id="chart-status">See the dated table for exact prices.</p>
+    <p class="muted">{{ count }} observation{{ 's' if count != 1 }} · {% if count > 1 %}{{ coverage.first_observed_at|dated('%d %b %Y') }} – {% endif %}{{ coverage.last_observed_at|dated('%d %b %Y') }}{% if synthetic %} · Synthetic{% endif %}</p>
+    {% if count > history.per_page %}
+      <p class="muted">Chart and table show page {{ history.page }} of {{ (count + history.per_page - 1) // history.per_page }}. Statistics cover the entire period.</p>
+      {% if history.page > 1 %}<a class="secondary" href="{{ detail(page=history.page-1) }}">Earlier readings</a>{% endif %}
+      {% if history.page * history.per_page < count %}<a class="secondary" href="{{ detail(page=history.page+1) }}">Later readings</a>{% endif %}
+    {% endif %}
+    <details class="records">
+      <summary>View dated prices ({{ history.observations|length }})</summary>
+      <div class="scroll" tabindex="0" role="region" aria-label="Dated prices in INR">
+        <table>
+          <thead><tr><th>Observed · UTC</th><th>Price</th><th>MRP</th><th>Stock</th><th>Source</th></tr></thead>
+          <tbody>
+            {% for point in history.observations %}
+            <tr data-paise="{{ point.price_paise }}">
+              <td><time datetime="{{ point.observed_at }}">{{ point.observed_at|dated('%d %b %Y, %H:%M:%S') }}</time></td>
+              <td>{{ point.price|money }}</td><td>{{ point.mrp|money }}</td>
+              <td>{{ point.availability|replace('_',' ')|capitalize }}</td>
+              <td>{{ point.source_type|capitalize }} · {{ point.source_reference or 'Unlabelled' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="muted">Periods end at this seller’s latest reading. Minimum and maximum dates show the most recent occurrence in UTC. Lines connect observations. Prices between them are unknown.</p>
+    </details>
+  {% else %}
+    <p class="empty">No recorded prices for this seller and shipping basis. Try another seller or change the shipping filter.</p>
+  {% endif %}
+</section>
